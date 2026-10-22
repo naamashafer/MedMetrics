@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}הזנת מדד ביולוגי חדש{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto py-4">
+
+    <!-- Header -->
+    <div class="mb-6">
+        <a href="{{ url_for('biomarkers_view') }}" class="text-xs text-teal-700 hover:text-teal-900 font-bold mb-2 inline-block">
+            &rarr; חזרה לטבלת המדדים
+        </a>
+        <h1 class="text-2xl font-bold text-slate-900">הזנת מדד קליני חדש</h1>
+        <p class="text-xs text-slate-500 mt-1">
+            הזנת תוצאת מדידה חדשה ויצירת אירוע BiomarkerRecorded ב-Event Store (תהליך משתמש 1)
+        </p>
+        <a href="{{ url_for('import_lab_view') }}" class="inline-block mt-3 text-xs font-bold text-teal-700 hover:text-teal-900">
+            או ייבוא דוח בדיקות מקובץ PDF
+        </a>
+    </div>
+
+    <!-- Quick Presets for Examiner Demo -->
+    <div class="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-4 mb-6">
+        <div class="text-xs font-bold text-indigo-900 mb-2 flex items-center gap-1.5">
+            <span>⚡</span>
+            <span>תבניות מהירות להדגמה במבחן (לחיצה תמלא את הטופס):</span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="setPreset('Glucose', 210, 'mg/dL', 'בדיקת סוכר בצום - ערך גבוה לבדיקת סוכן AI')"
+                    class="text-xs bg-white hover:bg-indigo-100 text-indigo-800 font-semibold px-2.5 py-1.5 rounded-lg border border-indigo-200 transition">
+                🩸 סוכר גבוה (210 mg/dL)
+            </button>
+            <button type="button" onclick="setPreset('Blood Pressure Systolic', 155, 'mmHg', 'מדידת לחץ דם במרפאה')"
+                    class="text-xs bg-white hover:bg-indigo-100 text-indigo-800 font-semibold px-2.5 py-1.5 rounded-lg border border-indigo-200 transition">
+                ❤️ לחץ דם חריג (155 mmHg)
+            </button>
+            <button type="button" onclick="setPreset('Glucose', 88, 'mg/dL', 'בדיקה שגרתית תקינה')"
+                    class="text-xs bg-white hover:bg-emerald-100 text-emerald-800 font-semibold px-2.5 py-1.5 rounded-lg border border-emerald-200 transition">
+                🟢 סוכר תקין (88 mg/dL)
+            </button>
+            <button type="button" onclick="setPreset('HbA1c', 8.4, '%', 'מעקב המוגלובין מסוכרר תקופתי')"
+                    class="text-xs bg-white hover:bg-amber-100 text-amber-800 font-semibold px-2.5 py-1.5 rounded-lg border border-amber-200 transition">
+                📊 HbA1c גבוה (8.4%)
+            </button>
+        </div>
+    </div>
+
+    <!-- Entry Form -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <form method="POST" action="{{ url_for('new_biomarker_view') }}" class="space-y-5">
+
+            <!-- Biomarker Name -->
+            <div>
+                <label for="biomarker_name" class="block text-xs font-bold text-slate-700 mb-1">
+                    סוג המדד הביולוגי <span class="text-rose-500">*</span>
+                </label>
+                <select id="biomarker_name" name="name" required onchange="onBiomarkerChange()"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm bg-white font-medium">
+                    <option value="Glucose">Glucose (גלוקוז בצום)</option>
+                    <option value="Blood Pressure Systolic">Blood Pressure Systolic (לחץ דם סיסטולי)</option>
+                    <option value="HbA1c">HbA1c (המוגלובין מסוכרר)</option>
+                    <option value="Total Cholesterol">Total Cholesterol (כולסטרול כללי)</option>
+                    <option value="Serum Creatinine">Serum Creatinine (קריאטינין - תפקודי כליות)</option>
+                    <option value="ALT">ALT (אנזימי כבד)</option>
+                </select>
+            </div>
+
+            <!-- Value & Unit Grid -->
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label for="value" class="block text-xs font-bold text-slate-700 mb-1">
+                        ערך מספרי נמדד <span class="text-rose-500">*</span>
+                    </label>
+                    <input type="number" step="0.1" id="value" name="value" required placeholder="לדוגמה: 140"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm">
+                </div>
+                <div>
+                    <label for="unit" class="block text-xs font-bold text-slate-700 mb-1">
+                        יחידת מידה <span class="text-rose-500">*</span>
+                    </label>
+                    <input type="text" id="unit" name="unit" value="mg/dL" required
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm bg-slate-50 font-mono">
+                </div>
+            </div>
+
+            <!-- Patient ID -->
+            <div>
+                <label for="patient_id" class="block text-xs font-bold text-slate-700 mb-1">
+                    מזהה מטופל
+                </label>
+                <input type="text" id="patient_id" name="patient_id"
+                       value="{{ current_user.id if current_user.role == 'PATIENT' else 'patient-001' }}"
+                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm font-mono text-slate-600 bg-slate-50">
+            </div>
+
+            <!-- Clinical Notes -->
+            <div>
+                <label for="notes" class="block text-xs font-bold text-slate-700 mb-1">
+                    הערות קליניות / הקשר הבדיקה (אופציונלי)
+                </label>
+                <textarea id="notes" name="notes" rows="3"
+                          placeholder="לדוגמה: נמדד בצום של 10 שעות, המטופל מדווח על סחרחורת קלה..."
+                          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"></textarea>
+            </div>
+
+            <div class="p-3 bg-teal-50/50 rounded-xl border border-teal-100">
+                <p class="text-xs font-semibold text-slate-700">
+                    אחרי השמירה סוכן הרקע מעריך את המדד בתהליך נפרד. הדף לא ממתין ל-Gemini.
+                </p>
+            </div>
+
+            <!-- Submit Button -->
+            <div class="pt-2">
+                <button type="submit"
+                        class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 px-4 rounded-xl text-sm transition shadow-sm flex items-center justify-center gap-2">
+                    <span>✓</span>
+                    <span>רשום מדד ב-Event Store והמשך</span>
+                </button>
+            </div>
+
+        </form>
+    </div>
+
+</div>
+
+<script>
+    const UNIT_MAP = {
+        'Glucose': 'mg/dL',
+        'Blood Pressure Systolic': 'mmHg',
+        'HbA1c': '%',
+        'Total Cholesterol': 'mg/dL',
+        'Serum Creatinine': 'mg/dL',
+        'ALT': 'IU/L'
+    };
+
+    function onBiomarkerChange() {
+        const select = document.getElementById('biomarker_name');
+        const unitInput = document.getElementById('unit');
+        const val = select.value;
+        if (UNIT_MAP[val]) {
+            unitInput.value = UNIT_MAP[val];
+        }
+    }
+
+    function setPreset(name, value, unit, notes) {
+        document.getElementById('biomarker_name').value = name;
+        document.getElementById('value').value = value;
+        document.getElementById('unit').value = unit;
+        document.getElementById('notes').value = notes;
+    }
+</script>
+{% endblock %}

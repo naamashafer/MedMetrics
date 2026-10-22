@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}אישור שורות מהדוח{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto py-4">
+    <div class="mb-6">
+        <a href="{{ url_for('import_lab_view') }}" class="text-xs text-teal-700 hover:text-teal-900 font-bold mb-2 inline-block">
+            &rarr; העלאת דוח אחר
+        </a>
+        <h1 class="text-2xl font-bold text-slate-900">אישור השורות שחולצו</h1>
+        <p class="text-xs text-slate-500 mt-1">
+            {{ preview.filename }} · הרישום יתבצע רק לשורות המסומנות.
+        </p>
+    </div>
+
+    <form method="POST" action="{{ url_for('import_confirm_action') }}" class="space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-100 text-xs font-bold text-slate-700">
+                שורות לרישום
+            </div>
+            <div class="divide-y divide-slate-100">
+                {% for row in preview.rows %}
+                <label class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 cursor-pointer">
+                    <input type="checkbox" name="include" value="{{ loop.index0 }}" checked
+                           class="mt-1 w-4 h-4 text-teal-600 rounded border-slate-300">
+                    <span class="flex-1">
+                        <span class="block text-sm font-bold text-slate-900">
+                            {{ row.biomarker_name }}
+                            <span class="font-mono text-teal-800">{{ row.value }} {{ row.unit }}</span>
+                        </span>
+                        <span class="block text-[11px] text-slate-500 mt-0.5">{{ row.source_line }}</span>
+                        {% if row.catalog_match %}
+                        <span class="inline-block mt-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-0.5">
+                            הערכה לפי הטבלה הקלינית
+                        </span>
+                        {% else %}
+                        <span class="inline-block mt-1 text-[10px] font-bold text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-full px-2 py-0.5">
+                            הערכה על ידי Gemini אחרי הפעלת הסוכן
+                        </span>
+                        {% endif %}
+                    </span>
+                    <input type="hidden" name="name_{{ loop.index0 }}" value="{{ row.biomarker_name }}">
+                    <input type="hidden" name="value_{{ loop.index0 }}" value="{{ row.value }}">
+                    <input type="hidden" name="unit_{{ loop.index0 }}" value="{{ row.unit }}">
+                </label>
+                {% endfor %}
+            </div>
+        </div>
+
+        {% if preview.unrecognized %}
+        <div class="bg-slate-50 rounded-2xl border border-slate-200 p-4">
+            <div class="text-xs font-bold text-slate-700 mb-2">שורות שלא יירשמו</div>
+            <ul class="space-y-1">
+                {% for item in preview.unrecognized %}
+                <li class="text-xs text-slate-500">{{ item.source_line }} — {{ item.reason }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        <div>
+            <label for="patient_id" class="block text-xs font-bold text-slate-700 mb-1">מזהה מטופל</label>
+            <input type="text" id="patient_id" name="patient_id" value="{{ default_patient }}"
+                   {% if is_patient %}readonly{% endif %}
+                   class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono bg-slate-50">
+        </div>
+
+        <button type="submit"
+                class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 px-4 rounded-xl text-sm transition shadow-sm">
+            רשום את השורות המסומנות ב-Event Store
+        </button>
+    </form>
+</div>
+{% endblock %}

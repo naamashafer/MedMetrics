@@ -1,0 +1,49 @@
+%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj
+4 0 obj << /Length 561 >> stream
+BT
+/F1 12 Tf
+48 760 Td
+(MedMetrics Demo Lab Report) Tj
+0 -18 Td
+(Patient: Yossi Cohen) Tj
+0 -18 Td
+(Username: dr_cohen) Tj
+0 -18 Td
+(Collected: 21.10.2026) Tj
+0 -18 Td
+(Specimen: Serum) Tj
+0 -18 Td
+(Fasting Glucose 91 mg/dL \(70-99\)) Tj
+0 -18 Td
+(HbA1c 5.3 % \(4.0-5.6\)) Tj
+0 -18 Td
+(Total Cholesterol 178 mg/dL \(0-199\)) Tj
+0 -18 Td
+(LDL Cholesterol 104 mg/dL \(0-129\)) Tj
+0 -18 Td
+(Serum Creatinine 0.96 mg/dL \(0.70-1.30\)) Tj
+0 -18 Td
+(ALT 22 IU/L \(7-40\)) Tj
+0 -18 Td
+(Hemoglobin 15.1 g/dL \(13.5-17.5\)) Tj
+0 -18 Td
+(TSH 1.7 mIU/L \(0.4-4.0\)) Tj
+ET
+endstream
+endobj
+5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000852 00000 n 
+trailer << /Size 6 /Root 1 0 R >>
+startxref
+922
+%%EOF

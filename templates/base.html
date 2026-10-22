@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}MedMetrics{% endblock %} | מערכת ניטור ביומרקרים קלינית</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        clinical: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                            700: '#0f766e',
+                            800: '#115e59',
+                            900: '#134e4a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Assistant:wght@300;400;600;700&display=swap');
+        body {
+            font-family: 'Assistant', system-ui, -apple-system, sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Navbar -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <!-- Right: Logo & Primary Nav -->
+                <div class="flex items-center space-x-reverse space-x-6">
+                    <a href="{{ url_for('dashboard_view') if current_user else url_for('login_view') }}" class="flex items-center gap-2">
+                        <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold text-xl shadow-md">
+                            M
+                        </div>
+                        <div>
+                            <span class="text-xl font-bold tracking-tight text-slate-900">MedMetrics</span>
+                            <span class="hidden md:inline-block text-xs bg-teal-100 text-teal-800 px-2 py-0.5 rounded-full font-medium mr-2">
+                                AI + Event Sourcing
+                            </span>
+                        </div>
+                    </a>
+
+                    {% if current_user %}
+                    <nav class="hidden md:flex items-center space-x-reverse space-x-2 mr-6">
+                        <a href="{{ url_for('dashboard_view') }}"
+                           class="px-3 py-2 rounded-lg text-sm font-semibold transition {% if request.endpoint == 'dashboard_view' %}bg-teal-50 text-teal-700{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+                            📊 דשבורד סטטיסטי
+                        </a>
+                        <a href="{{ url_for('biomarkers_view') }}"
+                           class="px-3 py-2 rounded-lg text-sm font-semibold transition {% if request.endpoint == 'biomarkers_view' and not request.path.endswith('/new') %}bg-teal-50 text-teal-700{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+                            📋 טבלת מדדים וחיפוש
+                        </a>
+                        <a href="{{ url_for('new_biomarker_view') }}"
+                           class="px-3 py-2 rounded-lg text-sm font-semibold transition {% if request.path.endswith('/new') %}bg-teal-50 text-teal-700{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+                            ➕ הזנת מדד חדש
+                        </a>
+                        <a href="{{ url_for('import_lab_view') }}"
+                           class="px-3 py-2 rounded-lg text-sm font-semibold transition {% if request.path.startswith('/biomarkers-view/import') %}bg-teal-50 text-teal-700{% else %}text-slate-600 hover:text-slate-900 hover:bg-slate-100{% endif %}">
+                            ייבוא PDF
+                        </a>
+                    </nav>
+                    {% endif %}
+                </div>
+
+                <!-- Left: User status & Role Switcher -->
+                <div class="flex items-center gap-3">
+                    {% if current_user %}
+                        <div class="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
+                            <span class="text-lg">{{ current_user.avatar }}</span>
+                            <div class="text-right">
+                                <div class="text-xs font-bold text-slate-800 leading-none">{{ current_user.name }}</div>
+                                <div class="text-[10px] {% if current_user.role == 'CLINICIAN' %}text-indigo-600 font-bold{% else %}text-teal-600 font-semibold{% endif %} leading-tight">
+                                    {{ current_user.role_display }}
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Quick Role Switch Button -->
+                        {% if current_user.role == 'PATIENT' %}
+                        <a href="{{ url_for('quick_login_action', user_id='doc-101') }}"
+                           title="החלף תפקיד לרופא/קלינאי"
+                           class="text-xs bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1.5 rounded-lg font-semibold transition flex items-center gap-1">
+                            <span>👨‍⚕️ עבור לקלינאי</span>
+                        </a>
+                        {% else %}
+                        <a href="{{ url_for('quick_login_action', user_id='patient-001') }}"
+                           title="החלף תפקיד למטופלת"
+                           class="text-xs bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200 px-2.5 py-1.5 rounded-lg font-semibold transition flex items-center gap-1">
+                            <span>👩 עבור למטופל</span>
+                        </a>
+                        {% endif %}
+
+                        <a href="{{ url_for('logout_action') }}"
+                           class="text-xs text-slate-500 hover:text-rose-600 px-2 py-1 rounded transition">
+                            יציאה
+                        </a>
+                    {% else %}
+                        <div class="flex items-center gap-2">
+                            <a href="{{ url_for('register_view') }}"
+                               class="hidden sm:inline-block bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-xl border border-slate-300 transition">
+                                הרשמה
+                            </a>
+                            <a href="{{ url_for('login_view') }}"
+                               class="bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl shadow-sm transition">
+                                התחברות
+                            </a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile Nav Bar -->
+        {% if current_user %}
+        <div class="md:hidden border-t border-slate-100 px-4 py-2 flex justify-around bg-slate-50 text-xs font-semibold">
+            <a href="{{ url_for('dashboard_view') }}" class="py-1 text-slate-700">דשבורד</a>
+            <a href="{{ url_for('biomarkers_view') }}" class="py-1 text-slate-700">מדדים</a>
+            <a href="{{ url_for('new_biomarker_view') }}" class="py-1 text-teal-700 font-bold">+ הזנה</a>
+            <a href="{{ url_for('import_lab_view') }}" class="py-1 text-slate-700">PDF</a>
+        </div>
+        {% endif %}
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="mb-6 space-y-2">
+                    {% for category, message in messages %}
+                        <div class="p-4 rounded-xl text-sm font-semibold border flex items-center justify-between
+                            {% if category == 'success' %}bg-emerald-50 text-emerald-800 border-emerald-200
+                            {% elif category == 'danger' %}bg-rose-50 text-rose-800 border-rose-200
+                            {% elif category == 'warning' %}bg-amber-50 text-amber-800 border-amber-200
+                            {% else %}bg-blue-50 text-blue-800 border-blue-200{% endif %}">
+                            <span>{{ message }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 text-center text-xs text-slate-500 flex flex-col sm:flex-row justify-between items-center gap-2">
+            <div>
+                <strong>MedMetrics Clinical Platform</strong> &bull; פרויקט סיום בהנדסת תוכנה בעידן AI
+            </div>
+            <div class="flex items-center gap-3">
+                <span class="inline-flex items-center gap-1 text-emerald-700 font-medium">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    Event Sourcing (Somee.com)
+                </span>
+                <span class="text-slate-300">|</span>
+                <span>ChromaDB Vector RAG</span>
+                <span class="text-slate-300">|</span>
+                <span>FastMCP Tools</span>
+                <span class="text-slate-300">|</span>
+                <span>Google Gemini 2.5</span>
+            </div>
+        </div>
+    </footer>
+
+</body>
+</html>

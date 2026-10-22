@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+
+{% block title %}פירוט מדד {{ biomarker.biomarker_name }}{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6 py-2">
+
+    <!-- Top Navigation Breadcrumbs -->
+    <div class="flex items-center justify-between">
+        <a href="{{ url_for('biomarkers_view') }}" class="text-xs text-teal-700 hover:text-teal-900 font-bold flex items-center gap-1">
+            <span>&rarr;</span>
+            <span>חזרה לרשימת המדדים</span>
+        </a>
+        <span class="text-xs text-slate-400 font-mono">מזהה מדד: {{ biomarker.biomarker_id }}</span>
+    </div>
+
+    <!-- Header Card: Overview & Measurement -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-100 pb-5">
+            <div>
+                <div class="flex items-center gap-3">
+                    <h1 class="text-2xl font-extrabold text-slate-900">{{ biomarker.biomarker_name }}</h1>
+                    {% if biomarker.risk_level == 'CRITICAL' %}
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                             קריטי (Critical)
+                        </span>
+                    {% elif biomarker.risk_level == 'ELEVATED' %}
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                             חריג גבוה (Elevated)
+                        </span>
+                    {% elif biomarker.risk_level == 'BORDERLINE' %}
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-yellow-100 text-yellow-800 border border-yellow-200">
+                             גבולי (Borderline)
+                        </span>
+                    {% elif biomarker.risk_level == 'NORMAL' %}
+                        <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                             תקין בנורמה (Normal)
+                        </span>
+                    {% else %}
+                        <span class="px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
+                            ממתין להערכת AI
+                        </span>
+                    {% endif %}
+                </div>
+                <div class="text-xs text-slate-500 mt-1 flex items-center gap-4">
+                    <span> מטופל: <strong class="text-slate-700">{{ biomarker.patient_id }}</strong></span>
+                    <span> נמדד ב: <strong class="text-slate-700 font-mono">{{ (biomarker.measured_at|string)[:16]|replace('T', ' ') if biomarker.measured_at else '' }}</strong></span>
+                    <span> גרסת אירוע: <strong class="text-slate-700 font-mono">v{{ biomarker.event_count }}</strong></span>
+                </div>
+            </div>
+
+            <!-- Big Measurement Display -->
+            <div class="text-left bg-slate-50 border border-slate-200 px-5 py-3 rounded-2xl">
+                <div class="text-[10px] text-slate-500 font-bold uppercase">ערך נמדד בפועל</div>
+                <div class="text-3xl font-black text-slate-900">
+                    {{ biomarker.value }} <span class="text-base font-normal text-slate-500">{{ biomarker.unit }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Notes / Context -->
+        {% if biomarker.notes %}
+        <div class="mt-4 text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-100">
+            <span class="font-bold text-slate-700">הערות הבדיקה:</span> {{ biomarker.notes }}
+        </div>
+        {% endif %}
+
+        <!-- Clinical Reference Range Comparison -->
+        {% if biomarker.reference_range %}
+        <div class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between text-xs text-slate-600">
+            <div>
+                <span class="font-bold text-slate-700">טווח נורמה קליני מוסמך:</span>
+                <span class="font-mono text-slate-900 font-semibold mr-1">
+                    {{ biomarker.reference_range.min }} - {{ biomarker.reference_range.max }} {{ biomarker.reference_range.unit }}
+                </span>
+                {% if biomarker.reference_range.borderline_threshold %}
+                    <span class="text-slate-400 mr-2">(סף גבולי עליון: {{ biomarker.reference_range.borderline_threshold }})</span>
+                {% endif %}
+            </div>
+            <div class="text-[11px] text-teal-700 font-medium">
+                מקור: כלי MCP - clinical_reference_lookup
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- AI Clinical Synthesis Box (LangGraph + Google Gemini 2.5) -->
+    <div class="bg-gradient-to-br from-indigo-900 to-slate-900 text-white rounded-2xl shadow-md p-6 relative overflow-hidden">
+        <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">🤖</span>
+                <h2 class="text-base font-bold text-white">אבחון ותובנות סוכן ה-AI (Google Gemini 2.5)</h2>
+            </div>
+            <span class="text-xs bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 px-3 py-1 rounded-full font-mono">
+                LangGraph Deep Agent
+            </span>
+        </div>
+
+        {% if biomarker.ai_summary %}
+            <div class="bg-white/10 backdrop-blur-sm rounded-xl p-4 text-sm leading-relaxed border border-white/10 text-slate-100">
+                {{ biomarker.ai_summary }}
+            </div>
+        {% else %}
+            <div class="bg-white/5 rounded-xl p-4 text-xs text-slate-300 flex items-center justify-between gap-3">
+                <span>המדד ממתין לסוכן הרקע. התהליך הנפרד יאסוף אותו בלי לחסום את הדף.</span>
+                <form method="POST" action="{{ url_for('run_ai_worker_action') }}">
+                    <button type="submit" class="bg-teal-500 hover:bg-teal-600 text-white font-bold text-xs px-3 py-1.5 rounded-lg transition">
+                        סטטוס סוכן הרקע
+                    </button>
+                </form>
+            </div>
+        {% endif %}
+
+        <div class="mt-4 flex flex-wrap items-center justify-between text-xs text-indigo-200/80 pt-3 border-t border-white/10">
+            <div class="flex items-center gap-3">
+                <span>סטטוס טיפול: <strong class="text-white">{{ biomarker.current_status }}</strong></span>
+            </div>
+            <div class="text-[11px]">
+                עיבוד רב-שלבי: טווח קליני &larr; RAG &larr; Tavily Web &larr; Gemini
+            </div>
+        </div>
+    </div>
+
+    <!-- RAG Citations & Web Evidence Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+        <!-- Box 1: Vector RAG Guidelines -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex items-center gap-2 mb-3">
+                <span class="text-lg">📚</span>
+                <h3 class="text-sm font-bold text-slate-900">הנחיות קליניות ממאגר RAG (ChromaDB)</h3>
+            </div>
+            {% if rag_citations %}
+                <ul class="space-y-3">
+                    {% for c in rag_citations %}
+                    <li class="bg-slate-50 p-3 rounded-xl border border-slate-100 text-xs">
+                        <div class="font-bold text-teal-800 mb-1 flex justify-between">
+                            <span>{{ c.authority }}</span>
+                            <span class="text-[10px] text-slate-400 font-normal">ChromaDB</span>
+                        </div>
+                        <div class="text-slate-600 line-clamp-3 leading-relaxed">
+                            {{ c.excerpt }}
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="text-xs text-slate-400 italic">לא צורפו ציטוטים נוספים עבור מדד זה.</p>
+            {% endif %}
+        </div>
+
+        <!-- Box 2: Live Web Evidence (Tavily Search) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="flex items-center gap-2 mb-3">
+                <span class="text-lg">🌐</span>
+                <h3 class="text-sm font-bold text-slate-900">ממצאי חיפוש חי ברשת (Tavily API)</h3>
+            </div>
+            {% if web_findings %}
+                <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-100 text-xs text-slate-700 leading-relaxed">
+                    {{ web_findings }}
+                </div>
+            {% else %}
+                <p class="text-xs text-slate-400 italic">חיפוש ברשת מופעל אוטומטית רק כאשר מזוהה ערך חריג או גבולי.</p>
+            {% endif %}
+            <div class="mt-3 text-[11px] text-slate-400 text-left">
+                מקור: כלי MCP - clinical_literature_search
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Clinician Human-in-the-Loop Review Box -->
+    <div class="bg-white rounded-2xl border-2 {% if biomarker.current_status == 'REVIEWED' %}border-emerald-200 bg-emerald-50/20{% else %}border-indigo-200 bg-indigo-50/20{% endif %} shadow-sm p-6">
+        <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2">
+                <span class="text-2xl">👨‍⚕️</span>
+                <h2 class="text-base font-bold text-slate-900">סקירת רופא / קלינאי (Human-in-the-Loop)</h2>
+            </div>
+            {% if biomarker.current_status == 'REVIEWED' %}
+                <span class="text-xs bg-emerald-100 text-emerald-800 font-bold px-3 py-1 rounded-full border border-emerald-200">
+                    ✓ נסקר ואושר
+                </span>
+            {% else %}
+                <span class="text-xs bg-amber-100 text-amber-800 font-bold px-3 py-1 rounded-full border border-amber-200">
+                    ממתין לאישור רופא
+                </span>
+            {% endif %}
+        </div>
+
+        {% if biomarker.current_status == 'REVIEWED' %}
+            <div class="bg-white rounded-xl p-4 border border-emerald-200 text-xs space-y-2">
+                <div><strong>החלטת הקלינאי:</strong> <span class="font-bold text-emerald-700">{{ biomarker.clinician_decision }}</span></div>
+                {% if biomarker.clinician_notes %}
+                <div><strong>הנחיות הרופא למטופל:</strong> <span class="text-slate-800">{{ biomarker.clinician_notes }}</span></div>
+                {% endif %}
+            </div>
+        {% elif current_user.role == 'CLINICIAN' %}
+            <!-- Form for Doctor to Review -->
+            <form method="POST" action="{{ url_for('review_biomarker_action', biomarker_id=biomarker.biomarker_id) }}" class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="decision" class="block text-xs font-bold text-slate-700 mb-1">החלטה קלינית:</label>
+                        <select id="decision" name="decision" required
+                                class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white font-semibold">
+                            <option value="APPROVED">אישור אבחון ה-AI (APPROVE)</option>
+                            <option value="MODIFY_PLAN">אישור עם שינוי תוכנית טיפול (MODIFY)</option>
+                            <option value="REJECTED">דחיית אבחון ודרישת בדיקה חוזרת (REJECT)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="clinician_notes" class="block text-xs font-bold text-slate-700 mb-1">הנחיות רפואיות למטופל:</label>
+                        <input type="text" id="clinician_notes" name="clinician_notes" required
+                               placeholder="לדוגמה: התאמת מינון תרופתי, תיאום ביקורת בעוד שבועיים..."
+                               class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                </div>
+
+                <div class="flex justify-end pt-2">
+                    <button type="submit"
+                            class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs py-2.5 px-6 rounded-xl shadow-sm transition">
+                        ✓ שמור סקירה רפואית ב-Event Store
+                    </button>
+                </div>
+            </form>
+        {% else %}
+            <div class="text-xs text-slate-500 flex items-center justify-between">
+                <span>רק משתמש בתפקיד <strong>רופא קלינאי</strong> מורשה לאשר או לסקור בדיקה זו.</span>
+                <a href="{{ url_for('quick_login_action', user_id='doc-101') }}"
+                   class="bg-indigo-50 text-indigo-700 font-bold px-3 py-1.5 rounded-lg border border-indigo-200 hover:bg-indigo-100 transition">
+                    עבור לתפקיד רופא להדגמה &larr;
+                </a>
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- Event Sourcing Audit Trail (The Complete Immutable History) -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <div class="flex items-center justify-between mb-4">
+            <div>
+                <h2 class="text-base font-bold text-slate-900">היסטוריית אירועים מלאה (Event Sourcing Audit Trail)</h2>
+                <p class="text-xs text-slate-500">רצף אירועים בלתי-משתנה שנשמר ב-dbo.event_store בענן Somee.com</p>
+            </div>
+            <span class="text-xs bg-slate-100 text-slate-700 font-mono font-bold px-2.5 py-1 rounded-lg">
+                {{ event_stream|length }} אירועים בשרשרת
+            </span>
+        </div>
+
+        <div class="space-y-3">
+            {% for ev in event_stream %}
+            <div class="flex items-start gap-3 p-3.5 rounded-xl border border-slate-100 bg-slate-50/50 hover:bg-slate-50 transition">
+                <div class="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0
+                    {% if ev.event_type == 'BiomarkerRecorded' %}bg-blue-100 text-blue-700
+                    {% elif ev.event_type == 'BiomarkerEvaluated' %}bg-indigo-100 text-indigo-700
+                    {% else %}bg-emerald-100 text-emerald-700{% endif %}">
+                    v{{ ev.version }}
+                </div>
+                <div class="flex-1 text-xs">
+                    <div class="flex items-center justify-between">
+                        <strong class="text-slate-900 font-bold">{{ ev.event_type }}</strong>
+                        <span class="text-[11px] text-slate-400 font-mono">{{ (ev.created_at|string)[:19]|replace('T', ' ') if ev.created_at else '' }}</span>
+                    </div>
+                    <div class="text-slate-500 mt-1">
+                        יוזם האירוע: <span class="font-semibold text-slate-700">{{ ev.metadata.get('recorded_by', 'System') }}</span>
+                        {% if ev.metadata.get('actor_role') %}
+                            ({{ ev.metadata.get('actor_role') }})
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+</div>
+{% endblock %}
