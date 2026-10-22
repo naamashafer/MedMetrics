@@ -1,107 +1,53 @@
 {% extends "base.html" %}
 
-{% block title %}הרשמה למערכת MedMetrics{% endblock %}
+{% block title %}הרשמה{% endblock %}
 
 {% block content %}
-<div class="max-w-xl mx-auto py-8">
-    <div class="text-center mb-8">
-        <div class="inline-flex w-16 h-16 rounded-2xl bg-teal-600 text-white items-center justify-center font-bold text-3xl shadow-lg mb-4">
-            M
+<div class="max-w-md mx-auto">
+    <h1 class="text-2xl font-bold text-slate-900">הרשמה</h1>
+    <p class="text-sm text-slate-500 mt-1 mb-6">פתיחת חשבון למעקב אחרי בדיקות.</p>
+
+    <form method="POST" action="{{ url_for('register_action') }}" class="bg-white border border-slate-200 rounded-md p-5 space-y-4">
+        <div>
+            <label for="name" class="block text-sm text-slate-700 mb-1">שם מלא</label>
+            <input type="text" id="name" name="name" required value="{{ name or '' }}"
+                   class="w-full px-3 py-2 text-sm rounded-md border border-slate-300">
         </div>
-        <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight">הרשמה למערכת MedMetrics</h1>
-        <p class="text-sm text-slate-600 mt-2">
-            יצירת חשבון משתמש חדש לניהול מדדים רפואיים, סקירה קלינית והערכות AI
+        <div>
+            <label for="username" class="block text-sm text-slate-700 mb-1">שם משתמש</label>
+            <input type="text" id="username" name="username" required value="{{ username or '' }}"
+                   class="w-full px-3 py-2 text-sm rounded-md border border-slate-300">
+        </div>
+        <fieldset>
+            <legend class="text-sm text-slate-700 mb-2">תפקיד</legend>
+            <div class="space-y-2 text-sm">
+                <label class="flex items-center gap-2">
+                    <input type="radio" name="role" value="PATIENT" {% if role != 'CLINICIAN' %}checked{% endif %}>
+                    מטופל
+                </label>
+                <label class="flex items-center gap-2">
+                    <input type="radio" name="role" value="CLINICIAN" {% if role == 'CLINICIAN' %}checked{% endif %}>
+                    קלינאי
+                </label>
+            </div>
+        </fieldset>
+        <div>
+            <label for="password" class="block text-sm text-slate-700 mb-1">סיסמה</label>
+            <input type="password" id="password" name="password" required minlength="3"
+                   class="w-full px-3 py-2 text-sm rounded-md border border-slate-300">
+        </div>
+        <div>
+            <label for="confirm_password" class="block text-sm text-slate-700 mb-1">אימות סיסמה</label>
+            <input type="password" id="confirm_password" name="confirm_password" required minlength="3"
+                   class="w-full px-3 py-2 text-sm rounded-md border border-slate-300">
+        </div>
+        <button type="submit" class="bg-teal-700 hover:bg-teal-800 text-white text-sm px-4 py-2 rounded-md">
+            יצירת חשבון
+        </button>
+        <p class="text-sm text-slate-500">
+            יש כבר חשבון?
+            <a href="{{ url_for('login_view') }}" class="text-teal-800 hover:underline">התחברות</a>
         </p>
-    </div>
-
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8">
-        <form method="POST" action="{{ url_for('register_action') }}" class="space-y-5">
-            <!-- Full Name -->
-            <div>
-                <label for="name" class="block text-xs font-bold text-slate-700 mb-1">
-                    שם מלא: <span class="text-rose-500">*</span>
-                </label>
-                <input type="text" id="name" name="name" required
-                       value="{{ name or '' }}"
-                       placeholder="לדוגמה: ישראל ישראלי"
-                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm text-slate-900">
-            </div>
-
-            <!-- Username -->
-            <div>
-                <label for="username" class="block text-xs font-bold text-slate-700 mb-1">
-                    שם משתמש לכניסה: <span class="text-rose-500">*</span>
-                </label>
-                <input type="text" id="username" name="username" required
-                       value="{{ username or '' }}"
-                       placeholder="באנגלית או מספרים (לדוגמה: israel_cohen)"
-                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm text-slate-900 font-mono">
-            </div>
-
-            <!-- Role Selector -->
-            <div>
-                <label class="block text-xs font-bold text-slate-700 mb-2">
-                    תפקיד במערכת: <span class="text-rose-500">*</span>
-                </label>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <label class="relative flex items-center p-3 rounded-xl border-2 border-slate-200 cursor-pointer hover:border-teal-400 has-[:checked]:border-teal-600 has-[:checked]:bg-teal-50/50 transition">
-                        <input type="radio" name="role" value="PATIENT" class="hidden" {% if role != 'CLINICIAN' %}checked{% endif %}>
-                        <div class="flex items-center gap-2.5">
-                            <span class="text-2xl">👤</span>
-                            <div>
-                                <div class="text-xs font-bold text-slate-900">מטופל / מטופלת</div>
-                                <div class="text-[11px] text-slate-500">הזנת ומעקב מדדים אישיים</div>
-                            </div>
-                        </div>
-                    </label>
-
-                    <label class="relative flex items-center p-3 rounded-xl border-2 border-slate-200 cursor-pointer hover:border-indigo-400 has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50/50 transition">
-                        <input type="radio" name="role" value="CLINICIAN" class="hidden" {% if role == 'CLINICIAN' %}checked{% endif %}>
-                        <div class="flex items-center gap-2.5">
-                            <span class="text-2xl">👨‍⚕️</span>
-                            <div>
-                                <div class="text-xs font-bold text-slate-900">רופא מומחה / קלינאי</div>
-                                <div class="text-[11px] text-slate-500">סקירת חריגות ואישור AI</div>
-                            </div>
-                        </div>
-                    </label>
-                </div>
-            </div>
-
-            <!-- Password -->
-            <div>
-                <label for="password" class="block text-xs font-bold text-slate-700 mb-1">
-                    סיסמה: <span class="text-rose-500">*</span>
-                </label>
-                <input type="password" id="password" name="password" required minlength="3"
-                       placeholder="הזן לפחות 3 תווים..."
-                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm text-slate-900 font-mono">
-            </div>
-
-            <!-- Confirm Password -->
-            <div>
-                <label for="confirm_password" class="block text-xs font-bold text-slate-700 mb-1">
-                    אימות סיסמה: <span class="text-rose-500">*</span>
-                </label>
-                <input type="password" id="confirm_password" name="confirm_password" required minlength="3"
-                       placeholder="הזן שוב את הסיסמה..."
-                       class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm text-slate-900 font-mono">
-            </div>
-
-            <div class="pt-2">
-                <button type="submit"
-                        class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 px-4 rounded-xl text-sm transition shadow-md">
-                    צור חשבון והתחבר למערכת &larr;
-                </button>
-            </div>
-        </form>
-
-        <div class="mt-6 pt-6 border-t border-slate-100 text-center">
-            <span class="text-xs text-slate-500">כבר יש לך חשבון במערכת?</span>
-            <a href="{{ url_for('login_view') }}" class="text-xs font-bold text-teal-700 hover:text-teal-800 mr-1 underline">
-                התחבר כאן
-            </a>
-        </div>
-    </div>
+    </form>
 </div>
 {% endblock %}

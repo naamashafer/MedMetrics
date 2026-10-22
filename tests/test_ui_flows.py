@@ -105,7 +105,7 @@ class TestUIAndAuthFlows(unittest.TestCase):
         Executes complete lifecycle across all 5 user flows:
         1. Login as Patient
         2. Flow 1: Data Entry (Record Glucose 210 mg/dL with auto-evaluate)
-        3. Flow 4: Detailed View (Verify AI analysis, RAG, Tavily, and Audit Trail)
+        3. Flow 4: Detailed View (measurement, summary, and history)
         4. Flow 2 & 3: Tabular View & Search
         5. Flow 5: Dashboard Analytics
         6. Switch to Clinician -> Review & Approve Biomarker
@@ -116,7 +116,7 @@ class TestUIAndAuthFlows(unittest.TestCase):
         # 2. Flow 1: Data Entry
         entry_page = self.client.get("/biomarkers-view/new")
         self.assertEqual(entry_page.status_code, 200)
-        self.assertIn("הזנת מדד קליני חדש", entry_page.get_data(as_text=True))
+        self.assertIn("מדד חדש", entry_page.get_data(as_text=True))
 
         record_res = self.client.post("/biomarkers-view/new", data={
             "name": "Glucose",
@@ -132,18 +132,22 @@ class TestUIAndAuthFlows(unittest.TestCase):
         # 3. Flow 4: Detailed View Verification
         self.assertIn("Glucose", detail_html)
         self.assertIn("210", detail_html)
-        self.assertIn("BiomarkerRecorded", detail_html)
-        self.assertNotIn("BiomarkerEvaluated", detail_html)
+        self.assertIn("הבדיקה נרשמה", detail_html)
+        self.assertNotIn("הבדיקה נבדקה", detail_html)
+        self.assertNotIn("Gemini", detail_html)
+        self.assertNotIn("LangGraph", detail_html)
 
-        self.assertIn("מזהה מדד: bio-", detail_html)
-        bio_id_start = detail_html.find("מזהה מדד: ") + len("מזהה מדד: ")
+        self.assertIn("מספר בדיקה: bio-", detail_html)
+        bio_id_start = detail_html.find("מספר בדיקה: ") + len("מספר בדיקה: ")
         bio_id = detail_html[bio_id_start:bio_id_start + 12].strip()
 
         waiting = self.client.post("/dashboard/run-ai-worker", follow_redirects=True)
-        self.assertIn("סוכן הרקע יאסוף", waiting.get_data(as_text=True))
+        self.assertIn("הרשומות יתעדכנו בעוד רגע.", waiting.get_data(as_text=True))
         self.assertGreaterEqual(self.app.extensions["ai_worker"].process_pending_once(), 1)
         evaluated = self.client.get(f"/biomarkers-view/{bio_id}")
-        self.assertIn("BiomarkerEvaluated", evaluated.get_data(as_text=True))
+        evaluated_html = evaluated.get_data(as_text=True)
+        self.assertIn("הבדיקה נבדקה", evaluated_html)
+        self.assertNotIn("Tavily", evaluated_html)
 
         # 4. Flows 2 & 3: Tabular View & Search
         table_res = self.client.get("/biomarkers-view")
@@ -162,7 +166,9 @@ class TestUIAndAuthFlows(unittest.TestCase):
         self.assertEqual(dash_res.status_code, 200)
         dash_html = dash_res.get_data(as_text=True)
         self.assertIn("מדדים שנרשמו", dash_html)
-        self.assertIn("Somee.com", dash_html)
+        self.assertIn("התראות קריטיות", dash_html)
+        self.assertNotIn("LangGraph", dash_html)
+        self.assertNotIn("ChromaDB", dash_html)
 
         # 6. Switch to Clinician & Review Biomarker
         self.client.get("/login/quick/doc-101")
@@ -173,13 +179,12 @@ class TestUIAndAuthFlows(unittest.TestCase):
         self.assertEqual(review_res.status_code, 200)
         reviewed_html = review_res.get_data(as_text=True)
         self.assertIn("נסקר ואושר", reviewed_html)
-        self.assertIn("ClinicianReviewed", reviewed_html)
+        self.assertIn("נסקר על ידי רופא", reviewed_html)
         self.assertIn("Prescribed Metformin", reviewed_html)
 
-        # 7. Event Replay demonstration
         replay_res = self.client.post("/dashboard/rebuild-projections", follow_redirects=True)
         self.assertEqual(replay_res.status_code, 200)
-        self.assertIn("Event Replay", replay_res.get_data(as_text=True))
+        self.assertIn("הנתונים רועננו.", replay_res.get_data(as_text=True))
 
         # 8. Logout
         logout_res = self.client.get("/logout", follow_redirects=True)

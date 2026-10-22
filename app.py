@@ -462,12 +462,9 @@ def create_app(config_name=None):
         refresh_projections()
         remaining = len(ai_worker.find_pending_biomarkers())
         if remaining:
-            flash(
-                f"סוכן הרקע יאסוף {remaining} מדדים ממתינים. רעננו את העמוד בעוד רגע.",
-                "success",
-            )
+            flash("הרשומות יתעדכנו בעוד רגע.", "success")
         else:
-            flash("אין מדדים הממתינים לעיבוד סוכן ה-AI כרגע.", "info")
+            flash("אין בדיקות ממתינות.", "info")
         return redirect(url_for("dashboard_view"))
 
     @app.post("/dashboard/rebuild-projections")
@@ -475,8 +472,7 @@ def create_app(config_name=None):
     def rebuild_projections_action():
         read_model.sync_token = None
         refresh_projections()
-        events = event_store.get_all_events()
-        flash(f"בוצע Event Replay: מודל הקריאה שוחזר במלואו מ-{len(events)} אירועים ב-Event Store!", "success")
+        flash("הנתונים רועננו.", "success")
         return redirect(url_for("dashboard_view"))
 
     # User Flows 2 & 3: Biomarkers Table & Search
@@ -543,7 +539,7 @@ def create_app(config_name=None):
         entry = commands.handle(cmd)
         read_model.sync_token = None
 
-        flash("המדד נרשם. סוכן הרקע יעריך אותו בלי לעכב את הדף.", "success")
+        flash("המדד נרשם.", "success")
         return redirect(url_for("biomarker_detail_view", biomarker_id=entry["biomarker_id"]))
 
     # User Flow 4: Detailed View
@@ -581,7 +577,7 @@ def create_app(config_name=None):
             clinician_notes=notes,
         )
         commands.handle(cmd)
-        flash("סקירת הרופא נשמרה בהצלחה ב-Event Store!", "success")
+        flash("הסקירה נשמרה.", "success")
         return redirect(url_for("biomarker_detail_view", biomarker_id=biomarker_id))
 
     def resolve_import_patient(requested):
@@ -697,8 +693,7 @@ def create_app(config_name=None):
 
         session.pop("lab_import_preview", None)
         flash(
-            f"נרשמו {len(result['biomarker_ids'])} מדדים מדוח {preview['filename']}. "
-            "הפעל את סוכן ה-AI מהדשבורד כדי להעריך אותם.",
+            f"נרשמו {len(result['biomarker_ids'])} מדדים מדוח {preview['filename']}.",
             "success",
         )
         return redirect(url_for("biomarkers_view"))

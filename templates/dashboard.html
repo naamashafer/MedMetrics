@@ -1,238 +1,98 @@
 {% extends "base.html" %}
 
-{% block title %}דשבורד קליני וסטטיסטיקה{% endblock %}
+{% block title %}ראשי{% endblock %}
 
 {% block content %}
-<div class="space-y-6">
+<div class="space-y-8">
 
-    <!-- Top Hero Bar -->
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-            <div class="flex items-center gap-2 mb-1">
-                <span class="text-2xl">{{ current_user.avatar }}</span>
-                <h1 class="text-2xl font-bold text-slate-900">שלום, {{ current_user.name }}</h1>
-                <span class="text-xs {% if current_user.role == 'CLINICIAN' %}bg-indigo-100 text-indigo-800{% else %}bg-teal-100 text-teal-800{% endif %} font-bold px-2.5 py-0.5 rounded-full">
-                    {{ current_user.role_display }}
-                </span>
-            </div>
-            <p class="text-sm text-slate-500">
-                מרכז ניטור מדדים רפואיים, ניתוח חריגות אוטונומי ב-AI ותיעוד ב-Event Sourcing
-            </p>
+            <h1 class="text-2xl font-bold text-slate-900">שלום, {{ current_user.name }}</h1>
+            <p class="text-sm text-slate-500 mt-1">{{ current_user.role_display }}</p>
         </div>
+        <a href="{{ url_for('new_biomarker_view') }}"
+           class="bg-teal-700 hover:bg-teal-800 text-white text-sm px-4 py-2 rounded-md">
+            מדד חדש
+        </a>
+    </div>
 
-        <!-- Action Buttons: Add Biomarker, Run AI Worker, Rebuild Replay -->
-        <div class="flex flex-wrap items-center gap-2">
-            <a href="{{ url_for('new_biomarker_view') }}"
-               class="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs px-3.5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-1.5">
-                <span> הזנת מדד</span>
-            </a>
-
-            <!-- Trigger AI Worker form -->
-            <form method="POST" action="{{ url_for('run_ai_worker_action') }}" class="inline">
-                <button type="submit"
-                        class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-3.5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-1.5">
-                    <span> סטטוס סוכן הרקע</span>
-                </button>
-            </form>
-
-            <!-- Rebuild Projections form (Event Replay Demo) -->
-            <form method="POST" action="{{ url_for('rebuild_projections_action') }}" class="inline">
-                <button type="submit"
-                        title="הדגמת שחזור מודל הקריאה מתוך רצף האירועים המלא (Event Replay)"
-                        class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs px-3 py-2.5 rounded-xl border border-slate-300 transition flex items-center gap-1.5">
-                    <span> Event Replay</span>
-                </button>
-            </form>
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="bg-white border border-slate-200 rounded-md p-4">
+            <div class="text-xs text-slate-500">מדדים שנרשמו</div>
+            <div class="text-2xl font-bold text-slate-900 mt-1">{{ stats.total_biomarkers }}</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-md p-4">
+            <div class="text-xs text-emerald-700">תקינים</div>
+            <div class="text-2xl font-bold text-slate-900 mt-1">{{ stats.risk_distribution.normal }}</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-md p-4">
+            <div class="text-xs text-amber-700">גבוהים</div>
+            <div class="text-2xl font-bold text-slate-900 mt-1">{{ stats.risk_distribution.elevated }}</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-md p-4">
+            <div class="text-xs text-rose-700">התראות קריטיות</div>
+            <div class="text-2xl font-bold text-slate-900 mt-1">{{ stats.risk_distribution.critical }}</div>
+        </div>
+        <div class="bg-white border border-slate-200 rounded-md p-4 col-span-2 lg:col-span-1">
+            <div class="text-xs text-slate-500">בעיבוד</div>
+            <div class="text-2xl font-bold text-slate-900 mt-1">{{ pending_count }}</div>
         </div>
     </div>
 
-    <!-- KPI Summary Cards (User Flow 5) -->
-    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <!-- Card 1: Total Recorded -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-            <div class="text-xs font-semibold text-slate-500 mb-1">סה"כ מדדים שנרשמו</div>
-            <div class="text-3xl font-extrabold text-slate-900">{{ stats.total_biomarkers }}</div>
-            <div class="text-[11px] text-slate-400 mt-2 flex items-center gap-1">
-                <span>📦</span>
-                <span>{{ total_events }} אירועים ב-Store</span>
-            </div>
+    <div class="bg-white border border-slate-200 rounded-md">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-slate-900">מדדים אחרונים</h2>
+            <a href="{{ url_for('biomarkers_view') }}" class="text-sm text-teal-800 hover:underline">כל המדדים</a>
         </div>
 
-        <!-- Card 2: Normal -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-            <div class="text-xs font-semibold text-emerald-600 mb-1">מדדים תקינים</div>
-            <div class="text-3xl font-extrabold text-emerald-600">{{ stats.risk_distribution.normal }}</div>
-            <div class="text-[11px] text-emerald-600/80 mt-2">בתוך טווחי הנורמה הרפואיים</div>
+        {% if recent_biomarkers %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-right text-sm">
+                <thead class="text-xs text-slate-500 border-b border-slate-100">
+                    <tr>
+                        <th class="py-2 px-4 font-medium">מדד</th>
+                        <th class="py-2 px-4 font-medium">ערך</th>
+                        <th class="py-2 px-4 font-medium">תוצאה</th>
+                        <th class="py-2 px-4 font-medium">מצב</th>
+                        <th class="py-2 px-4 font-medium"></th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for b in recent_biomarkers %}
+                    <tr>
+                        <td class="py-3 px-4">
+                            <div class="font-medium text-slate-900">{{ b.biomarker_name }}</div>
+                            <div class="text-xs text-slate-400">{{ b.patient_id }}</div>
+                        </td>
+                        <td class="py-3 px-4">{{ b.value }} {{ b.unit }}</td>
+                        <td class="py-3 px-4">
+                            {% if b.risk_level == 'CRITICAL' %}קריטי
+                            {% elif b.risk_level == 'ELEVATED' %}גבוה
+                            {% elif b.risk_level == 'BORDERLINE' %}גבולי
+                            {% elif b.risk_level == 'NORMAL' %}תקין
+                            {% else %}ממתין{% endif %}
+                        </td>
+                        <td class="py-3 px-4 text-slate-600">
+                            {% if b.current_status == 'REVIEWED' %}אושר
+                            {% elif b.current_status == 'REQUIRES_REVIEW' %}ממתין לרופא
+                            {% elif b.current_status == 'EVALUATED' %}נבדק
+                            {% else %}בעיבוד{% endif %}
+                        </td>
+                        <td class="py-3 px-4">
+                            <a href="{{ url_for('biomarker_detail_view', biomarker_id=b.biomarker_id) }}"
+                               class="text-teal-800 hover:underline">צפייה</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
-
-        <!-- Card 3: Elevated / Borderline -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-            <div class="text-xs font-semibold text-amber-600 mb-1">ערכים גבוליים / גבוהים</div>
-            <div class="text-3xl font-extrabold text-amber-600">
-                {{ stats.risk_distribution.elevated }}
-            </div>
-            <div class="text-[11px] text-amber-600/80 mt-2">דורשים מעקב וסקירה</div>
+        {% else %}
+        <div class="px-4 py-10 text-center text-sm text-slate-500">
+            <p>אין עדיין מדדים.</p>
+            <a href="{{ url_for('new_biomarker_view') }}" class="inline-block mt-3 text-teal-800 hover:underline">הוספת מדד</a>
         </div>
-
-        <!-- Card 4: Critical -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-            <div class="text-xs font-semibold text-rose-600 mb-1">התראות קריטיות</div>
-            <div class="text-3xl font-extrabold text-rose-600">{{ stats.risk_distribution.critical }}</div>
-            <div class="text-[11px] text-rose-600/80 mt-2">מחייבים התערבות דחופה</div>
-        </div>
-
-        <!-- Card 5: Pending Evaluation -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm col-span-2 lg:col-span-1">
-            <div class="text-xs font-semibold text-indigo-600 mb-1">ממתינים לסוכן ה-AI</div>
-            <div class="text-3xl font-extrabold text-indigo-600">{{ pending_count }}</div>
-            <div class="text-[11px] text-indigo-600/80 mt-2">בתור לעיבוד LangGraph</div>
-        </div>
-    </div>
-
-    <!-- Main Content Grid: Recent Biomarkers Table & System Architecture Status -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-        <!-- Left (2 cols): Recent Biomarkers Table -->
-        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-            <div class="flex items-center justify-between mb-4">
-                <div>
-                    <h2 class="text-lg font-bold text-slate-900">מדדים אחרונים במערכת</h2>
-                    <p class="text-xs text-slate-500">תצוגה מהירה של רשומות אחרונות וסטטוס האבחון שלהן</p>
-                </div>
-                <a href="{{ url_for('biomarkers_view') }}" class="text-xs font-bold text-teal-700 hover:text-teal-800 transition">
-                    לכל המדדים והחיפוש &larr;
-                </a>
-            </div>
-
-            {% if recent_biomarkers %}
-            <div class="overflow-x-auto">
-                <table class="w-full text-right text-xs">
-                    <thead class="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
-                        <tr>
-                            <th class="py-3 px-3">מדד ביולוגי</th>
-                            <th class="py-3 px-3">ערך נמדד</th>
-                            <th class="py-3 px-3">רמת סיכון</th>
-                            <th class="py-3 px-3">סטטוס</th>
-                            <th class="py-3 px-3">פעולה</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        {% for b in recent_biomarkers %}
-                        <tr class="hover:bg-slate-50/70 transition">
-                            <td class="py-3 px-3 font-bold text-slate-800">
-                                <div>{{ b.biomarker_name }}</div>
-                                <div class="text-[10px] text-slate-400 font-normal">מטופל: {{ b.patient_id }}</div>
-                            </td>
-                            <td class="py-3 px-3 font-semibold text-slate-900">
-                                {{ b.value }} <span class="text-slate-500 font-normal">{{ b.unit }}</span>
-                            </td>
-                            <td class="py-3 px-3">
-                                {% if b.risk_level == 'CRITICAL' %}
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
-                                         קריטי
-                                    </span>
-                                {% elif b.risk_level == 'ELEVATED' %}
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
-                                         גבוה
-                                    </span>
-                                {% elif b.risk_level == 'BORDERLINE' %}
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-yellow-100 text-yellow-800">
-                                         גבולי
-                                    </span>
-                                {% elif b.risk_level == 'NORMAL' %}
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                                         תקין
-                                    </span>
-                                {% else %}
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600">
-                                        ממתין לבדיקה
-                                    </span>
-                                {% endif %}
-                            </td>
-                            <td class="py-3 px-3">
-                                {% if b.current_status == 'REVIEWED' %}
-                                    <span class="text-emerald-700 font-semibold">אושר ע"י רופא</span>
-                                {% elif b.current_status == 'REQUIRES_REVIEW' %}
-                                    <span class="text-amber-700 font-semibold">דורש סקירה</span>
-                                {% elif b.current_status == 'EVALUATED' %}
-                                    <span class="text-blue-700 font-semibold">הוערך ע"י AI</span>
-                                {% else %}
-                                    <span class="text-slate-500">ממתין לסוכן AI</span>
-                                {% endif %}
-                            </td>
-                            <td class="py-3 px-3">
-                                <a href="{{ url_for('biomarker_detail_view', biomarker_id=b.biomarker_id) }}"
-                                   class="text-xs bg-slate-100 hover:bg-teal-600 hover:text-white text-slate-700 font-bold px-2.5 py-1 rounded-lg transition">
-                                    צפייה &larr;
-                                </a>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% else %}
-            <div class="text-center py-10 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                <p class="text-slate-500 text-sm mb-3">עדיין לא נרשמו מדדים במערכת</p>
-                <a href="{{ url_for('new_biomarker_view') }}"
-                   class="inline-block bg-teal-600 text-white font-bold text-xs px-4 py-2 rounded-xl">
-                    הזן מדד ראשון עכשיו
-                </a>
-            </div>
-            {% endif %}
-        </div>
-
-        <!-- Right (1 col): System Architecture Live Status -->
-        <div class="space-y-4">
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-                <h3 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
-                    <span>⚙️</span>
-                    <span>רכיבי ארכיטקטורה פעילים</span>
-                </h3>
-
-                <ul class="space-y-3 text-xs">
-                    <li class="flex items-center justify-between pb-2 border-b border-slate-100">
-                        <span class="text-slate-600">Event Store בענן:</span>
-                        <span class="font-bold text-emerald-600 flex items-center gap-1">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                            Somee.com (MSSQL)
-                        </span>
-                    </li>
-                    <li class="flex items-center justify-between pb-2 border-b border-slate-100">
-                        <span class="text-slate-600">ארכיטקטורת נתונים:</span>
-                        <span class="font-bold text-slate-800">CQRS + Event Sourcing</span>
-                    </li>
-                    <li class="flex items-center justify-between pb-2 border-b border-slate-100">
-                        <span class="text-slate-600">מאגר Vector RAG:</span>
-                        <span class="font-bold text-slate-800">ChromaDB ({{ rag_count }} מסמכים)</span>
-                    </li>
-                    <li class="flex items-center justify-between pb-2 border-b border-slate-100">
-                        <span class="text-slate-600">שרת FastMCP:</span>
-                        <span class="font-bold text-slate-800">2 כלים פעילים (Tools)</span>
-                    </li>
-                    <li class="flex items-center justify-between pb-2 border-b border-slate-100">
-                        <span class="text-slate-600">חיפוש רשת חי:</span>
-                        <span class="font-bold text-teal-700">Tavily Search API</span>
-                    </li>
-                    <li class="flex items-center justify-between">
-                        <span class="text-slate-600">סוכן וניתוח LLM:</span>
-                        <span class="font-bold text-indigo-700">LangGraph + Gemini 2.5</span>
-                    </li>
-                </ul>
-            </div>
-
-            <!-- Quick Tip for Evaluation Box -->
-            <div class="bg-gradient-to-br from-indigo-50 to-teal-50 rounded-2xl border border-indigo-100 p-5 shadow-sm">
-                <div class="text-xs font-bold text-indigo-900 mb-1 flex items-center gap-1">
-                    <span></span>
-                    <span>טיפ להצגת הפרויקט למרצה:</span>
-                </div>
-                <p class="text-xs text-slate-600 leading-relaxed">
-                    הזיני מדד חריג (למשל גלוקוז 220 mg/dL). סוכן הרקע רץ בתהליך נפרד ואוסף את המדד בלי לחסום את הדף. רענני את מסך הפירוט כדי לראות את הסיכום של Gemini, ציטוטי ה-RAG, החיפוש ב-Tavily, ואת שרשרת האירועים.
-                </p>
-            </div>
-        </div>
-
+        {% endif %}
     </div>
 
 </div>

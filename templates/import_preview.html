@@ -29,16 +29,7 @@
                             {{ row.biomarker_name }}
                             <span class="font-mono text-teal-800">{{ row.value }} {{ row.unit }}</span>
                         </span>
-                        <span class="block text-[11px] text-slate-500 mt-0.5">{{ row.source_line }}</span>
-                        {% if row.catalog_match %}
-                        <span class="inline-block mt-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-full px-2 py-0.5">
-                            הערכה לפי הטבלה הקלינית
-                        </span>
-                        {% else %}
-                        <span class="inline-block mt-1 text-[10px] font-bold text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-full px-2 py-0.5">
-                            הערכה על ידי Gemini אחרי הפעלת הסוכן
-                        </span>
-                        {% endif %}
+                        <span class="block text-xs text-slate-500 mt-0.5">{{ row.source_line }}</span>
                     </span>
                     <input type="hidden" name="name_{{ loop.index0 }}" value="{{ row.biomarker_name }}">
                     <input type="hidden" name="value_{{ loop.index0 }}" value="{{ row.value }}">
@@ -68,7 +59,7 @@
 
         <button type="submit"
                 class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold py-3 px-4 rounded-xl text-sm transition shadow-sm">
-            רשום את השורות המסומנות ב-Event Store
+            שמירת השורות המסומנות
         </button>
     </form>
 </div>
