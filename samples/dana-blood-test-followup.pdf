@@ -1,0 +1,51 @@
+%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj
+4 0 obj << /Length 586 >> stream
+BT
+/F1 12 Tf
+48 760 Td
+(MedMetrics Demo Lab Report) Tj
+0 -18 Td
+(Follow-up visit) Tj
+0 -18 Td
+(Patient: Dana Levi) Tj
+0 -18 Td
+(Username: dana) Tj
+0 -18 Td
+(Collected: 24.10.2026) Tj
+0 -18 Td
+(Specimen: Serum) Tj
+0 -18 Td
+(Fasting Glucose 142 mg/dL \(70-99\)) Tj
+0 -18 Td
+(HbA1c 7.4 % \(4.0-5.6\)) Tj
+0 -18 Td
+(Total Cholesterol 188 mg/dL \(0-199\)) Tj
+0 -18 Td
+(LDL Cholesterol 168 mg/dL \(0-129\)) Tj
+0 -18 Td
+(Serum Creatinine 1.15 mg/dL \(0.50-1.10\)) Tj
+0 -18 Td
+(ALT 18 IU/L \(7-40\)) Tj
+0 -18 Td
+(Hemoglobin 12.6 g/dL \(12.0-15.5\)) Tj
+0 -18 Td
+(TSH 5.4 mIU/L \(0.4-4.0\)) Tj
+ET
+endstream
+endobj
+5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000877 00000 n 
+trailer << /Size 6 /Root 1 0 R >>
+startxref
+947
+%%EOF
