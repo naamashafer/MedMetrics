@@ -34,9 +34,10 @@ from cqrs import (
 from cqrs.queries import interpret_free_text_window
 from rag import ClinicalVectorStore
 from mcp_service import MCPServer
+from mcp_service.tools import patient_history_comparison
 from agent import AIBackgroundWorker
 from lab_import import SAMPLE_LINES, build_text_pdf, inspect_pdf
-from biomarker_choices import BIOMARKER_CHOICES, OTHER_BIOMARKER, choice_names, lab_label, matching_names
+from biomarker_choices import BIOMARKER_CHOICES, OTHER_BIOMARKER, choice_names, lab_label, matching_names, range_for
 
 PDF_ERROR_MESSAGES = {
     "missing": "A PDF file is required",
@@ -60,6 +61,103 @@ def clean_upload_name(name: str) -> str:
     base = Path(name or "lab-report.pdf").name
     base = re.sub(r"[^\w.\- \u0590-\u05FF]", "_", base).strip("._ ")
     return (base or "lab-report.pdf")[:180]
+
+
+def _chart_number(value: float) -> str:
+    """Short number for chart labels, without trailing zeros."""
+    return f"{value:.2f}".rstrip("0").rstrip(".")
+
+
+def _normal_bounds(biomarker: dict):
+    """The range drawn on the chart: the saved evaluation range, otherwise the listed adult range."""
+    saved = biomarker.get("reference_range") or {}
+    try:
+        low = float(saved.get("min"))
+        high = float(saved.get("max"))
+    except (TypeError, ValueError):
+        low = high = None
+    if low is None or high is None or low > high:
+        spec = range_for(biomarker.get("biomarker_name"))
+        if not spec:
+            return None, None
+        low, high = spec["normal_min"], spec["normal_max"]
+    return low, high
+
+
+def comparison_chart(trend: dict, normal_min=None, normal_max=None) -> dict | None:
+    """Line chart of earlier results plus the current one. None when there is no earlier result."""
+    if not trend or trend.get("direction") == "אין היסטוריה":
+        return None
+    points = []
+    for row in trend.get("previous") or []:
+        points.append({
+            "value": float(row["value"]),
+            "measured_at": str(row.get("measured_at") or ""),
+            "current": False,
+        })
+    points.append({
+        "value": float(trend["current_value"]),
+        "measured_at": str(trend.get("measured_at") or ""),
+        "current": True,
+    })
+    points.sort(key=lambda point: point["measured_at"])
+    values = [point["value"] for point in points]
+    has_range = normal_min is not None and normal_max is not None and normal_min <= normal_max
+    scale_values = list(values)
+    if has_range:
+        scale_values.extend([float(normal_min), float(normal_max)])
+    low = min(scale_values)
+    high = max(scale_values)
+    if high == low:
+        low -= 1
+        high += 1
+    padding = (high - low) * 0.2
+    low -= padding
+    high += padding
+    width, height = 560, 210
+    left, right, top, bottom = 8, 8, 22, 36
+    plot_width = width - left - right
+    plot_height = height - top - bottom
+
+    def y_of(value: float) -> float:
+        return top + plot_height * (1 - (value - low) / (high - low))
+
+    band = None
+    if has_range:
+        band_top = y_of(float(normal_max))
+        band_bottom = y_of(float(normal_min))
+        band = {
+            "x": left,
+            "y": round(min(band_top, band_bottom), 1),
+            "width": plot_width,
+            "height": round(abs(band_bottom - band_top), 1),
+            "min_label": _chart_number(float(normal_min)),
+            "max_label": _chart_number(float(normal_max)),
+        }
+    count = len(points)
+    for index, point in enumerate(points):
+        point["x"] = round(left + (plot_width / 2 if count == 1 else plot_width * index / (count - 1)), 1)
+        point["y"] = round(y_of(point["value"]), 1)
+        point["value_label"] = _chart_number(point["value"])
+        stamp = point["measured_at"][:10]
+        point["label"] = f"{stamp[8:10]}.{stamp[5:7]}" if len(stamp) >= 10 else ""
+        if not has_range:
+            point["zone"] = "unknown"
+        elif point["value"] > float(normal_max):
+            point["zone"] = "above"
+        elif point["value"] < float(normal_min):
+            point["zone"] = "below"
+        else:
+            point["zone"] = "inside"
+    return {
+        "width": width,
+        "height": height,
+        "axis_top": top,
+        "axis_bottom": top + plot_height,
+        "points": points,
+        "band": band,
+        "polyline": " ".join(f"{point['x']},{point['y']}" for point in points),
+    }
 
 
 def create_app(config_name=None):
@@ -591,10 +689,26 @@ def create_app(config_name=None):
             return redirect(url_for("biomarkers_view"))
 
         history = queries.handle(GetBiomarkerHistoryQuery(biomarker_id))
+        prior_rows = read_model.list_all(
+            patient_id=item.get("patient_id"),
+            biomarker_name=item.get("biomarker_name"),
+        )
+        trend = patient_history_comparison(
+            patient_id=item.get("patient_id") or "",
+            biomarker_name=item.get("biomarker_name") or "",
+            value=item.get("value"),
+            unit=item.get("unit") or "",
+            measured_at=item.get("measured_at") or "",
+            biomarker_id=biomarker_id,
+            prior_measurements=prior_rows,
+        )
+        normal_min, normal_max = _normal_bounds(item)
         return render_template(
             "detail.html",
             biomarker=item,
             event_stream=history,
+            trend=trend,
+            chart=comparison_chart(trend, normal_min, normal_max),
             rag_citations=item.get("rag_citations", []),
             web_findings=item.get("web_findings", ""),
         )

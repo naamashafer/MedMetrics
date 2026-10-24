@@ -37,8 +37,8 @@ flowchart TB
 
   subgraph externalServices [שירותי ענן וכלים חיצוניים]
     tavilySearch["Tavily Search API"]
-    medicalNormsTool["MCP Tool 1: טווחי נורמה קליניים"]
-    literatureTool["MCP Tool 2: ספרות ומחקרים רפואיים"]
+    historyTool["MCP Tool 1: השוואה לערכים הקודמים של המטופל"]
+    literatureTool["MCP Tool 2: חיפוש ספרות ורשת"]
   end
 
   patientUser --> commandRouter
@@ -57,7 +57,7 @@ flowchart TB
   eventPoller --> langGraphAgent
   langGraphAgent <-->|"שליפת ידע קליני"| vectorStore
   langGraphAgent <-->|"הפעלת כלים"| mcpClient
-  mcpClient <--> medicalNormsTool
+  mcpClient <--> historyTool
   mcpClient <--> literatureTool
   mcpClient <--> tavilySearch
   langGraphAgent -->|"רישום אירוע הערכה"| commandHandlers
@@ -117,7 +117,7 @@ flowchart TD
 
 Flask לא מפעיל כלים. תהליך הסוכן קורא ל-`MCPServer.handle_request` עם המתודה `tools/call`, וקורא את השדה `raw`.
 
-1. **`patient_history_comparison`**: מקבל מטופל, שם מדד והערך החדש. מחזיר את הבדיקות הקודמות של אותו מטופל ואותו מדד, את ההפרש מהבדיקה האחרונה, ואת הכיוון: עלייה, ירידה, יציבות, או אין היסטוריה. הכלי רק קורא. הוא לא כותב אירוע.
+1. **`patient_history_comparison`**: מקבל מטופל, שם מדד והערך החדש. מחזיר את הבדיקות הקודמות של אותו מטופל ואותו מדד, את ההפרש מהבדיקה האחרונה, ואת הכיוון: עלייה, ירידה, יציבות, או אין היסטוריה. הכלי רק קורא. הוא לא כותב אירוע. אותה השוואה מוצגת בעמוד הפירוט של הבדיקה, מתחת לערך, בכותרת "השוואה לבדיקות קודמות".
 2. **`clinical_literature_search`**: חיפוש ספרות. אם מוגדר `TAVILY_API_KEY`, הקריאה ל-Tavily יושבת בתוך הכלי הזה בלבד.
 3. שרת ה-JSON-RPC חשוף גם ב-`POST /mcp/jsonrpc` וב-stdio.
 

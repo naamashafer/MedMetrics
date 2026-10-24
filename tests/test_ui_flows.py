@@ -132,6 +132,8 @@ class TestUIAndAuthFlows(unittest.TestCase):
         # 3. Flow 4: Detailed View Verification
         self.assertIn("GLUCOSE", detail_html)
         self.assertIn("210", detail_html)
+        self.assertIn("השוואה לבדיקות קודמות", detail_html)
+        self.assertIn("אין בדיקות קודמות", detail_html)
         self.assertIn("הבדיקה נרשמה", detail_html)
         self.assertNotIn("הבדיקה נבדקה", detail_html)
         self.assertNotIn("Gemini", detail_html)
