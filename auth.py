@@ -65,43 +65,56 @@ class UserStore:
         elif uri.startswith("sqlite"):
             self.engine = sa.create_engine(uri, connect_args={"check_same_thread": False})
         else:
-            self.engine = sa.create_engine(uri)
+            self.engine = sa.create_engine(
+                uri,
+                pool_pre_ping=True,
+                pool_recycle=1800,
+            )
 
         self._init_db()
 
     def _init_db(self):
-        with self.engine.begin() as conn:
-            if self.engine.dialect.name == "sqlite":
-                conn.execute(text("""
-                    CREATE TABLE IF NOT EXISTS users (
-                        id TEXT PRIMARY KEY,
-                        username TEXT UNIQUE NOT NULL,
-                        password_hash TEXT NOT NULL,
-                        name TEXT NOT NULL,
-                        role TEXT NOT NULL,
-                        role_display TEXT NOT NULL,
-                        avatar TEXT NOT NULL,
-                        created_at TEXT NOT NULL
-                    )
-                """))
-                conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)"))
-            elif self.engine.dialect.name == "mssql":
-                conn.execute(text("""
-                    IF OBJECT_ID('dbo.users', 'U') IS NULL
-                    BEGIN
-                        CREATE TABLE dbo.users (
-                            id VARCHAR(64) PRIMARY KEY,
-                            username VARCHAR(64) UNIQUE NOT NULL,
-                            password_hash VARCHAR(256) NOT NULL,
-                            name NVARCHAR(128) NOT NULL,
-                            role VARCHAR(32) NOT NULL,
-                            role_display NVARCHAR(64) NOT NULL,
-                            avatar NVARCHAR(16) NOT NULL,
-                            created_at DATETIME2 DEFAULT GETUTCDATE()
-                        );
-                        CREATE UNIQUE NONCLUSTERED INDEX idx_users_username ON dbo.users(username);
-                    END
-                """))
+        import time
+        max_attempts = 3
+        for attempt in range(1, max_attempts + 1):
+            try:
+                with self.engine.begin() as conn:
+                    if self.engine.dialect.name == "sqlite":
+                        conn.execute(text("""
+                            CREATE TABLE IF NOT EXISTS users (
+                                id TEXT PRIMARY KEY,
+                                username TEXT UNIQUE NOT NULL,
+                                password_hash TEXT NOT NULL,
+                                name TEXT NOT NULL,
+                                role TEXT NOT NULL,
+                                role_display TEXT NOT NULL,
+                                avatar TEXT NOT NULL,
+                                created_at TEXT NOT NULL
+                            )
+                        """))
+                        conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)"))
+                    elif self.engine.dialect.name == "mssql":
+                        conn.execute(text("""
+                            IF OBJECT_ID('dbo.users', 'U') IS NULL
+                            BEGIN
+                                CREATE TABLE dbo.users (
+                                    id VARCHAR(64) PRIMARY KEY,
+                                    username VARCHAR(64) UNIQUE NOT NULL,
+                                    password_hash VARCHAR(256) NOT NULL,
+                                    name NVARCHAR(128) NOT NULL,
+                                    role VARCHAR(32) NOT NULL,
+                                    role_display NVARCHAR(64) NOT NULL,
+                                    avatar NVARCHAR(16) NOT NULL,
+                                    created_at DATETIME2 DEFAULT GETUTCDATE()
+                                );
+                                CREATE UNIQUE NONCLUSTERED INDEX idx_users_username ON dbo.users(username);
+                            END
+                        """))
+                break
+            except Exception:
+                if attempt == max_attempts:
+                    raise
+                time.sleep(1.5 * attempt)
 
     def seed_demo_users(self) -> None:
         """Seeds default demo personas into database if they do not exist."""

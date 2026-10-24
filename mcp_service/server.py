@@ -1,7 +1,7 @@
 """
 Model Context Protocol (MCP) Standard JSON-RPC Server.
 Implements the MCP Tools specification exposing:
-1. clinical_reference_lookup
+1. patient_history_comparison
 2. clinical_literature_search
 Can be connected via stdio or invoked directly.
 """
@@ -9,29 +9,23 @@ Can be connected via stdio or invoked directly.
 import sys
 import json
 from typing import Dict, Any
-from mcp_service.tools import clinical_reference_lookup, clinical_literature_search
+from mcp_service.tools import clinical_literature_search, patient_history_comparison
 
 TOOLS_REGISTRY = [
     {
-        "name": "clinical_reference_lookup",
-        "description": "Examine a clinical biomarker value against established medical reference guidelines (ADA, AHA, KDIGO).",
+        "name": "patient_history_comparison",
+        "description": "Compare a biomarker value with the same patient's earlier results and report the direction of change.",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "biomarker_name": {
-                    "type": "string",
-                    "description": "Name of the biometric indicator, e.g. Glucose, HbA1c, Total Cholesterol, Blood Pressure.",
-                },
-                "value": {
-                    "type": "number",
-                    "description": "Numerical measurement of the biomarker.",
-                },
-                "unit": {
-                    "type": "string",
-                    "description": "Unit of measurement (e.g. mg/dL, %, mmHg).",
-                },
+                "patient_id": {"type": "string"},
+                "biomarker_name": {"type": "string"},
+                "value": {"type": "number"},
+                "unit": {"type": "string"},
+                "measured_at": {"type": "string"},
+                "biomarker_id": {"type": "string"},
             },
-            "required": ["biomarker_name", "value"],
+            "required": ["patient_id", "biomarker_name", "value"],
         },
     },
     {
@@ -56,11 +50,16 @@ TOOLS_REGISTRY = [
 
 
 class MCPServer:
-    def __init__(self):
+    def __init__(self, history_loader=None):
+        self.history_loader = history_loader
         self.tools = {
-            "clinical_reference_lookup": clinical_reference_lookup,
+            "patient_history_comparison": self._compare_history,
             "clinical_literature_search": clinical_literature_search,
         }
+
+    def _compare_history(self, **arguments):
+        arguments.setdefault("history_loader", self.history_loader)
+        return patient_history_comparison(**arguments)
 
     def list_tools(self) -> Dict[str, Any]:
         return {"tools": TOOLS_REGISTRY}

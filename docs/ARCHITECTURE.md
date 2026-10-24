@@ -100,17 +100,15 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-  startNode["התחלת הערכה (Start)"] --> loadContext["טעינת פרטי המטופל והביומרקר"]
-  loadContext --> ragRetrieval["שליפה וקטורית RAG: טווחי נורמה ומאמרים"]
-  ragRetrieval --> evaluateRisk{"האם הערך חריג או גבולי?"}
-  evaluateRisk -- "חריג / דורש בירור" --> mcpSearch["קריאה לכלי MCP: חיפוש ברשת Tavily וספרות"]
-  evaluateRisk -- "תקין מובהק" --> synthesizeReport["סיכום ממצאים קליניים"]
-  mcpSearch --> synthesizeReport
-  synthesizeReport --> confidenceCheck{"בדיקת רמת ביטחון (Confidence)"}
-  confidenceCheck -- "ביטחון מספק" --> emitEvaluatedEvent["יצירת אירוע BiomarkerEvaluated"]
-  confidenceCheck -- "ביטחון נמוך" --> flagForDoctor["סימון כדורש בדיקת רופא דחופה"]
-  emitEvaluatedEvent --> endNode["סיום (End)"]
-  flagForDoctor --> endNode
+  startNode["התחלת הערכה"] --> historyTool["כלי MCP: השוואה לערכים קודמים של אותו מטופל"]
+  historyTool --> ragRetrieval["שליפה וקטורית מהמאגר הקליני"]
+  ragRetrieval --> literatureTool["כלי MCP: חיפוש במאגר וברשת"]
+  literatureTool --> geminiEval["הערכת JSON אחת לכל מדד"]
+  geminiEval --> validJson{"האם חזר JSON תקין?"}
+  validJson -- "כן" --> emitEvaluatedEvent["אירוע BiomarkerEvaluated"]
+  validJson -- "לא" --> stayPending["הרשומה נשארת ממתינה והסוכן ינסה שוב"]
+  emitEvaluatedEvent --> endNode["סיום"]
+  stayPending --> endNode
 ```
 
 ---
@@ -119,7 +117,7 @@ flowchart TD
 
 Flask לא מפעיל כלים. תהליך הסוכן קורא ל-`MCPServer.handle_request` עם המתודה `tools/call`, וקורא את השדה `raw`.
 
-1. **`clinical_reference_lookup`**: טבלת שישה מדדים (גלוקוז, HbA1c, כולסטרול, לחץ דם, קריאטינין, ALT). מחזיר `NORMAL`, `BORDERLINE`, `ELEVATED` או `CRITICAL`.
+1. **`patient_history_comparison`**: מקבל מטופל, שם מדד והערך החדש. מחזיר את הבדיקות הקודמות של אותו מטופל ואותו מדד, את ההפרש מהבדיקה האחרונה, ואת הכיוון: עלייה, ירידה, יציבות, או אין היסטוריה. הכלי רק קורא. הוא לא כותב אירוע.
 2. **`clinical_literature_search`**: חיפוש ספרות. אם מוגדר `TAVILY_API_KEY`, הקריאה ל-Tavily יושבת בתוך הכלי הזה בלבד.
 3. שרת ה-JSON-RPC חשוף גם ב-`POST /mcp/jsonrpc` וב-stdio.
 
@@ -140,4 +138,4 @@ Flask לא מפעיל כלים. תהליך הסוכן קורא ל-`MCPServer.han
 
 אחרי אישור המשתמש, `ImportLabReportCommand` מוסיף אירוע `LabReportImported` ואז `BiomarkerRecorded` לכל שורה. בקשת ה-HTTP מסתיימת כאן.
 
-סוכן הרקע דוגם את האירועים. מדד שנמצא ב-`clinical_reference_lookup` מוערך מהטבלה. מדד שלא נמצא עובר חיפוש ספרות ב-MCP ואז בקשת JSON ל-Gemini. בלי JSON תקין לא נרשם `BiomarkerEvaluated`.
+סוכן הרקע דוגם את האירועים. כל מדד, כולל גלוקוז, HGB ושם שהוקלד חופשי, עובר את שני הכלים ואז בקשת JSON אחת. בלי JSON תקין לא נרשם `BiomarkerEvaluated`, ואסור לקבוע `NORMAL` כברירת מחדל.

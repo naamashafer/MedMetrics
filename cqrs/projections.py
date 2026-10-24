@@ -106,8 +106,10 @@ class BiomarkerReadModel:
         results.sort(key=lambda x: x.get("measured_at", ""), reverse=True)
         return results
 
-    def get_dashboard_stats(self) -> dict:
+    def get_dashboard_stats(self, patient_id: Optional[str] = None) -> dict:
         views = list(self._views.values())
+        if patient_id:
+            views = [v for v in views if v.get("patient_id") == patient_id]
         total = len(views)
         pending_eval = sum(1 for v in views if v.get("current_status") == "PENDING_EVALUATION")
         evaluated = sum(1 for v in views if v.get("current_status") == "EVALUATED")

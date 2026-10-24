@@ -42,6 +42,6 @@
 - רישום מתבצע רק אחרי אישור המשתמש, דרך `ImportLabReportCommand`, כאירוע `LabReportImported` ואחריו `BiomarkerRecorded` לכל שורה. אין `UPDATE`.
 - נשמרים שם הקובץ ו-SHA-256. הקובץ עצמו לא נשמר.
 - שורה נרשמת רק כשיש שם בדיקה, ערך מספרי ויחידה. כותרת, כתובת או טווח בלי שם בדיקה מוצגים ולא נרשמים.
-- שישה המדדים שבטבלה הקלינית מוערכים דרך `clinical_reference_lookup`. כל מדד אחר מוערך רק בסוכן הרקע, דרך Gemini, באותה סכימת JSON, ובסטטוס `REQUIRES_REVIEW`.
+- כל מדד, גם שם מהרשימה וגם שם חופשי, מוערך באותו תהליך: `patient_history_comparison`, אחר כך `clinical_literature_search`, ואז Gemini באותה סכימת JSON. הסטטוס הוא `REQUIRES_REVIEW`. אין מסלול נפרד של טבלת נורמה.
 - בלי מפתח או בלי JSON תקין לא נרשם `BiomarkerEvaluated`, ואסור להחזיר `NORMAL` כברירת מחדל.
 - בקשת ה-HTTP של הייבוא אינה מריצה את הסוכן.

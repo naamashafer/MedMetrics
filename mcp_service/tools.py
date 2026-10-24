@@ -1,7 +1,7 @@
 """
 MedMetrics Custom MCP Tools.
 Implements the domain logic for the two custom MCP tools required by the specification:
-1. clinical_reference_lookup - Validates biometric values against clinical norms.
+1. patient_history_comparison - Compares a value with the patient's earlier results.
 2. clinical_literature_search - Retrieves guidelines, risks, and external web evidence (Tavily).
 """
 
@@ -16,136 +16,64 @@ from rag.clinical_knowledge import CLINICAL_DOCUMENTS
 load_dotenv()
 
 
-# Reference catalog based on authoritative medical guidelines
-REFERENCE_CATALOG = {
-    "glucose": {
-        "unit": "mg/dL",
-        "normal_min": 70.0,
-        "normal_max": 99.0,
-        "borderline_max": 125.0,
-        "critical_min": 54.0,
-        "critical_max": 300.0,
-        "authority": "American Diabetes Association (ADA)",
-    },
-    "hba1c": {
-        "unit": "%",
-        "normal_min": 4.0,
-        "normal_max": 5.6,
-        "borderline_max": 6.4,
-        "critical_min": 3.0,
-        "critical_max": 10.0,
-        "authority": "American Diabetes Association (ADA)",
-    },
-    "cholesterol": {
-        "unit": "mg/dL",
-        "normal_min": 120.0,
-        "normal_max": 199.0,
-        "borderline_max": 239.0,
-        "critical_min": 80.0,
-        "critical_max": 320.0,
-        "authority": "NCEP Adult Treatment Panel III",
-    },
-    "blood_pressure": {
-        "unit": "mmHg",
-        "normal_min": 90.0,
-        "normal_max": 119.0,
-        "borderline_max": 129.0,
-        "critical_min": 70.0,
-        "critical_max": 180.0,
-        "authority": "American Heart Association (AHA)",
-    },
-    "creatinine": {
-        "unit": "mg/dL",
-        "normal_min": 0.6,
-        "normal_max": 1.3,
-        "borderline_max": 1.7,
-        "critical_min": 0.3,
-        "critical_max": 4.0,
-        "authority": "KDIGO Clinical Practice Guideline",
-    },
-    "alt": {
-        "unit": "IU/L",
-        "normal_min": 7.0,
-        "normal_max": 35.0,
-        "borderline_max": 70.0,
-        "critical_min": 2.0,
-        "critical_max": 500.0,
-        "authority": "AASLD Practice Guidelines",
-    },
-}
-
-
-def clinical_reference_lookup(
+def patient_history_comparison(
+    patient_id: str,
     biomarker_name: str,
     value: float,
-    unit: Optional[str] = None,
+    unit: str = "",
+    measured_at: str = "",
+    biomarker_id: str = "",
+    prior_measurements: Optional[list] = None,
+    history_loader=None,
 ) -> Dict[str, Any]:
-    """
-    MCP Tool 1:
-    Lookup clinical reference range and assess clinical risk classification.
-    Returns: NORMAL, BORDERLINE, ELEVATED, or CRITICAL along with reference range and guidelines.
-    """
-    clean_name = biomarker_name.lower().replace("-", " ").replace("_", " ").strip()
-    # Match against catalog keys
-    matched_key = None
-    for k in REFERENCE_CATALOG:
-        k_normalized = k.replace("_", " ")
-        if k_normalized in clean_name or clean_name in k_normalized:
-            lipid_fraction = any(token in clean_name for token in ("ldl", "hdl", "vldl"))
-            if k == "cholesterol" and lipid_fraction and "total" not in clean_name:
-                continue
-            matched_key = k
-            break
-        # Also support common synonyms
-        if "systolic" in clean_name and k == "blood_pressure":
-            matched_key = k
-            break
-        if ("sugar" in clean_name or "fasting" in clean_name) and k == "glucose":
-            matched_key = k
-            break
-
-    if not matched_key:
-        return {
-            "biomarker": biomarker_name,
-            "status": "UNKNOWN_BIOMARKER",
-            "risk_level": "UNKNOWN",
-            "message": f"Biomarker '{biomarker_name}' is not currently in the standard clinical reference database.",
-            "reference_range": {"min": None, "max": None, "unit": unit or "N/A"},
-        }
-
-    info = REFERENCE_CATALOG[matched_key]
-    val = float(value)
-
-    if val < info["critical_min"] or val >= info["critical_max"]:
-        risk_level = "CRITICAL"
-        status_desc = f"Critical value detected ({val} {info['unit']}). Immediate clinical attention advised."
-    elif val > info["borderline_max"]:
-        risk_level = "ELEVATED"
-        status_desc = f"Elevated above clinical threshold ({val} > {info['normal_max']} {info['unit']})."
-    elif val > info["normal_max"]:
-        risk_level = "BORDERLINE"
-        status_desc = f"Borderline value ({val} {info['unit']}). Monitoring and lifestyle review recommended."
-    elif val < info["normal_min"]:
-        risk_level = "BORDERLINE"
-        status_desc = f"Below standard reference range ({val} < {info['normal_min']} {info['unit']})."
+    """Compare one result with the same patient's earlier results of that biomarker."""
+    if prior_measurements is None and history_loader is not None:
+        prior_measurements = history_loader(patient_id, biomarker_name, biomarker_id)
+    prior = []
+    for item in prior_measurements or []:
+        if biomarker_id and str(item.get("biomarker_id") or "") == biomarker_id:
+            continue
+        try:
+            prior.append({
+                "biomarker_id": str(item.get("biomarker_id") or ""),
+                "value": float(item.get("value")),
+                "unit": str(item.get("unit") or ""),
+                "measured_at": str(item.get("measured_at") or ""),
+            })
+        except (TypeError, ValueError):
+            continue
+    if measured_at:
+        prior = [
+            row for row in prior
+            if not row["measured_at"] or row["measured_at"] <= measured_at
+        ]
+    prior.sort(key=lambda row: row["measured_at"])
+    current = float(value)
+    recent = prior[-5:]
+    if not prior:
+        direction = "אין היסטוריה"
+        delta = None
+        last_value = None
     else:
-        risk_level = "NORMAL"
-        status_desc = f"Value is within healthy clinical reference range ({info['normal_min']} - {info['normal_max']} {info['unit']})."
-
+        last_value = prior[-1]["value"]
+        delta = round(current - last_value, 4)
+        if abs(delta) < 0.0001:
+            direction = "יציבות"
+        elif delta > 0:
+            direction = "עלייה"
+        else:
+            direction = "ירידה"
     return {
-        "biomarker": biomarker_name,
-        "standardized_name": matched_key,
-        "value": val,
-        "unit": info["unit"],
-        "risk_level": risk_level,
-        "status_description": status_desc,
-        "reference_range": {
-            "min": info["normal_min"],
-            "max": info["normal_max"],
-            "borderline_threshold": info["borderline_max"],
-            "unit": info["unit"],
-        },
-        "authority": info["authority"],
+        "patient_id": patient_id,
+        "biomarker_name": biomarker_name,
+        "current_value": current,
+        "unit": unit,
+        "measured_at": measured_at,
+        "previous_count": len(prior),
+        "previous": recent,
+        "last_value": last_value,
+        "delta": delta,
+        "direction": direction,
     }
 
 

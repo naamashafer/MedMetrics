@@ -30,47 +30,60 @@ class EventStore:
             self.engine = sa.create_engine(uri, connect_args={"check_same_thread": False})
         else:
             # MS SQL Server (Somee) or external database
-            self.engine = sa.create_engine(uri)
+            self.engine = sa.create_engine(
+                uri,
+                pool_pre_ping=True,
+                pool_recycle=1800,
+            )
 
         self._init_db()
 
     def _init_db(self):
-        with self.engine.begin() as conn:
-            if self.engine.dialect.name == "sqlite":
-                conn.execute(text("""
-                    CREATE TABLE IF NOT EXISTS event_store (
-                        event_id TEXT PRIMARY KEY,
-                        stream_id TEXT NOT NULL,
-                        stream_type TEXT NOT NULL,
-                        version INTEGER NOT NULL,
-                        event_type TEXT NOT NULL,
-                        payload TEXT NOT NULL,
-                        metadata TEXT,
-                        created_at TEXT NOT NULL
-                    )
-                """))
-                conn.execute(text("CREATE INDEX IF NOT EXISTS idx_stream ON event_store(stream_id, version)"))
-                conn.execute(text("CREATE INDEX IF NOT EXISTS idx_event_type ON event_store(event_type)"))
-                conn.execute(text("CREATE INDEX IF NOT EXISTS idx_created_at ON event_store(created_at)"))
-            elif self.engine.dialect.name == "mssql":
-                conn.execute(text("""
-                    IF OBJECT_ID('dbo.event_store', 'U') IS NULL
-                    BEGIN
-                        CREATE TABLE dbo.event_store (
-                            event_id VARCHAR(36) PRIMARY KEY,
-                            stream_id VARCHAR(64) NOT NULL,
-                            stream_type VARCHAR(32) NOT NULL,
-                            version INT NOT NULL,
-                            event_type VARCHAR(64) NOT NULL,
-                            payload NVARCHAR(MAX) NOT NULL,
-                            metadata NVARCHAR(MAX),
-                            created_at DATETIME2 DEFAULT GETUTCDATE()
-                        );
-                        CREATE NONCLUSTERED INDEX idx_stream ON dbo.event_store(stream_id, version);
-                        CREATE NONCLUSTERED INDEX idx_event_type ON dbo.event_store(event_type);
-                        CREATE NONCLUSTERED INDEX idx_created_at ON dbo.event_store(created_at);
-                    END
-                """))
+        import time
+        max_attempts = 3
+        for attempt in range(1, max_attempts + 1):
+            try:
+                with self.engine.begin() as conn:
+                    if self.engine.dialect.name == "sqlite":
+                        conn.execute(text("""
+                            CREATE TABLE IF NOT EXISTS event_store (
+                                event_id TEXT PRIMARY KEY,
+                                stream_id TEXT NOT NULL,
+                                stream_type TEXT NOT NULL,
+                                version INTEGER NOT NULL,
+                                event_type TEXT NOT NULL,
+                                payload TEXT NOT NULL,
+                                metadata TEXT,
+                                created_at TEXT NOT NULL
+                            )
+                        """))
+                        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_stream ON event_store(stream_id, version)"))
+                        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_event_type ON event_store(event_type)"))
+                        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_created_at ON event_store(created_at)"))
+                    elif self.engine.dialect.name == "mssql":
+                        conn.execute(text("""
+                            IF OBJECT_ID('dbo.event_store', 'U') IS NULL
+                            BEGIN
+                                CREATE TABLE dbo.event_store (
+                                    event_id VARCHAR(36) PRIMARY KEY,
+                                    stream_id VARCHAR(64) NOT NULL,
+                                    stream_type VARCHAR(32) NOT NULL,
+                                    version INT NOT NULL,
+                                    event_type VARCHAR(64) NOT NULL,
+                                    payload NVARCHAR(MAX) NOT NULL,
+                                    metadata NVARCHAR(MAX),
+                                    created_at DATETIME2 DEFAULT GETUTCDATE()
+                                );
+                                CREATE NONCLUSTERED INDEX idx_stream ON dbo.event_store(stream_id, version);
+                                CREATE NONCLUSTERED INDEX idx_event_type ON dbo.event_store(event_type);
+                                CREATE NONCLUSTERED INDEX idx_created_at ON dbo.event_store(created_at);
+                            END
+                        """))
+                break
+            except Exception:
+                if attempt == max_attempts:
+                    raise
+                time.sleep(1.5 * attempt)
 
     def append(self, event: DomainEvent) -> DomainEvent:
         with self.engine.begin() as conn:

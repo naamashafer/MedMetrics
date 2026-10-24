@@ -108,18 +108,47 @@ class TestVectorRAGAndMCP(unittest.TestCase):
         tools_list = mcp.list_tools()
         self.assertGreaterEqual(len(tools_list["tools"]), 2)
         tool_names = [t["name"] for t in tools_list["tools"]]
-        self.assertIn("clinical_reference_lookup", tool_names)
+        self.assertIn("patient_history_comparison", tool_names)
         self.assertIn("clinical_literature_search", tool_names)
+        self.assertNotIn("clinical_reference_lookup", tool_names)
 
-        # Call reference lookup tool
-        res = mcp.call_tool("clinical_reference_lookup", {"biomarker_name": "HbA1c", "value": 7.2})
-        self.assertIn("content", res)
-        text = res["content"][0]["text"]
-        self.assertIn("HbA1c", text)
+        rising = mcp.call_tool("patient_history_comparison", {
+            "patient_id": "patient-001",
+            "biomarker_name": "Glucose",
+            "value": 180,
+            "unit": "mg/dL",
+            "measured_at": "2026-03-01T08:00:00",
+            "prior_measurements": [
+                {"value": 90, "unit": "mg/dL", "measured_at": "2026-01-01T08:00:00"},
+                {"value": 140, "unit": "mg/dL", "measured_at": "2026-02-01T08:00:00"},
+            ],
+        })
+        text = rising["content"][0]["text"]
+        self.assertIn("עלייה", text)
+        self.assertIn("40.0", text)
 
-        ldl = mcp.call_tool("clinical_reference_lookup", {"biomarker_name": "LDL Cholesterol", "value": 160})
-        ldl_text = ldl["content"][0]["text"]
-        self.assertIn("UNKNOWN_BIOMARKER", ldl_text)
+        falling = mcp.call_tool("patient_history_comparison", {
+            "patient_id": "patient-001",
+            "biomarker_name": "Hemoglobin",
+            "value": 10,
+            "unit": "g/dL",
+            "measured_at": "2026-03-01T08:00:00",
+            "prior_measurements": [
+                {"value": 13.2, "unit": "g/dL", "measured_at": "2026-01-01T08:00:00"},
+            ],
+        })
+        self.assertIn("ירידה", falling["content"][0]["text"])
+
+        stable = mcp.call_tool("patient_history_comparison", {
+            "patient_id": "patient-001",
+            "biomarker_name": "TSH",
+            "value": 2.5,
+            "measured_at": "2026-03-01T08:00:00",
+            "prior_measurements": [
+                {"value": 2.5, "measured_at": "2026-01-01T08:00:00"},
+            ],
+        })
+        self.assertIn("יציבות", stable["content"][0]["text"])
 
 
 class TestLangGraphAgent(unittest.TestCase):
@@ -134,6 +163,10 @@ class TestLangGraphAgent(unittest.TestCase):
             return original(payload)
 
         agent.mcp.handle_request = spy
+        agent._call_gemini_json = lambda prompt: (
+            '{"risk_level":"ELEVATED","reference_range":{"min":70,"max":99,"unit":"mg/dL"},'
+            '"clinical_summary":"גלוקוז 240 דורש מעקב","rag_sources":[]}'
+        )
         result = agent.evaluate({
             "biomarker_id": "bio-test-agent",
             "biomarker_name": "Glucose",
@@ -148,8 +181,7 @@ class TestLangGraphAgent(unittest.TestCase):
             or "גלוקוז" in result["clinical_summary"]
             or len(result["clinical_summary"]) > 20
         )
-        self.assertIn("clinical_reference_lookup", seen)
-        self.assertIn("clinical_literature_search", seen)
+        self.assertEqual(seen, ["patient_history_comparison", "clinical_literature_search"])
 
 
 class TestEndToEndAPI(unittest.TestCase):
@@ -185,7 +217,12 @@ class TestEndToEndAPI(unittest.TestCase):
         res = self.client.post("/agent/process-pending")
         self.assertEqual(res.status_code, 202)
         self.assertEqual(res.get_json()["evaluations_processed"], 0)
-        self.assertGreaterEqual(self.app.extensions["ai_worker"].process_pending_once(), 1)
+        worker = self.app.extensions["ai_worker"]
+        worker.agent._call_gemini_json = lambda prompt: (
+            '{"risk_level":"ELEVATED","reference_range":{"min":90,"max":120,"unit":"mmHg"},'
+            '"clinical_summary":"לחץ דם גבוה","rag_sources":[]}'
+        )
+        self.assertGreaterEqual(worker.process_pending_once(), 1)
 
         # 5. Verify evaluated state
         res = self.client.get(f"/biomarkers/{b_id}")
@@ -382,14 +419,14 @@ class TestLabReportImport(unittest.TestCase):
                 os.environ.pop("GEMINI_API_KEY", None)
             else:
                 os.environ["GEMINI_API_KEY"] = previous_key
-        self.assertGreaterEqual(processed_count, 1)
-        self.assertGreaterEqual(remaining, 1)
+        self.assertEqual(processed_count, 0)
+        self.assertEqual(remaining, 2)
 
         statuses = {}
         for biomarker_id in created_body["biomarker_ids"]:
             item = client.get(f"/biomarkers/{biomarker_id}").get_json()
             statuses[item["biomarker_name"]] = item["current_status"]
-        self.assertEqual(statuses["Glucose"], "REQUIRES_REVIEW")
+        self.assertEqual(statuses["Glucose"], "PENDING_EVALUATION")
         self.assertEqual(statuses["Hemoglobin"], "PENDING_EVALUATION")
 
     def test_agent_accepts_valid_gemini_json_for_unknown_biomarker(self):
@@ -400,7 +437,7 @@ class TestLabReportImport(unittest.TestCase):
         )
         result = agent.evaluate({
             "biomarker_id": "bio-hb",
-            "biomarker_name": "Hemoglobin",
+            "biomarker_name": "Lipase",
             "value": 10.2,
             "unit": "g/dL",
         })

@@ -36,6 +36,7 @@ from rag import ClinicalVectorStore
 from mcp_service import MCPServer
 from agent import AIBackgroundWorker
 from lab_import import SAMPLE_LINES, build_text_pdf, inspect_pdf
+from biomarker_choices import BIOMARKER_CHOICES, OTHER_BIOMARKER, choice_names, lab_label, matching_names
 
 PDF_ERROR_MESSAGES = {
     "missing": "A PDF file is required",
@@ -121,6 +122,10 @@ def create_app(config_name=None):
             measured_to=measured_to or None,
             biomarker_ids=biomarker_ids,
         ))
+    @app.context_processor
+    def inject_lab_label():
+        return {"lab_label": lab_label}
+
     app.extensions["ai_worker"] = ai_worker
     read_model.sync_token = event_store.sync_token()
     vector_store.reindex_patient_biomarkers(read_model.list_all())
@@ -140,11 +145,12 @@ def create_app(config_name=None):
             measured_from = phrase_from
         if phrase_to and not measured_to:
             measured_to = phrase_to
+        matched_names = matching_names(free_text) if free_text else []
         biomarker_ids = None
-        if free_text:
+        if free_text and not matched_names:
             hits = vector_store.search_patient_biomarkers(free_text, patient_id=patient_id)
             biomarker_ids = [hit["id"] for hit in hits]
-        return queries.handle(ListBiomarkersQuery(
+        rows = queries.handle(ListBiomarkersQuery(
             patient_id=patient_id or None,
             biomarker_name=name or None,
             risk_level=risk_level or None,
@@ -152,6 +158,10 @@ def create_app(config_name=None):
             measured_to=measured_to or None,
             biomarker_ids=biomarker_ids,
         ))
+        if matched_names:
+            allowed = {item.lower() for item in matched_names}
+            rows = [row for row in rows if str(row.get("biomarker_name") or "").lower() in allowed]
+        return rows
 
     @app.get("/health")
     def health():
@@ -441,12 +451,14 @@ def create_app(config_name=None):
     @login_required
     def dashboard_view():
         refresh_projections()
-        stats = queries.handle(GetDashboardStatsQuery())
         user = get_current_user()
         patient_id = user["id"] if user and user.get("role") == "PATIENT" else None
+        stats = queries.handle(GetDashboardStatsQuery(patient_id=patient_id))
         recent = queries.handle(ListBiomarkersQuery(patient_id=patient_id))[:6]
         all_events = event_store.get_all_events()
         pending = ai_worker.find_pending_biomarkers()
+        if patient_id:
+            pending = [p for p in pending if p.get("patient_id") == patient_id]
         return render_template(
             "dashboard.html",
             stats=stats,
@@ -480,6 +492,9 @@ def create_app(config_name=None):
     @login_required
     def biomarkers_view():
         name = request.args.get("name", "").strip()
+        label_hits = matching_names(name) if name else []
+        if len(label_hits) == 1:
+            name = label_hits[0]
         risk_level = request.args.get("risk_level", "").strip()
         measured_from = request.args.get("measured_from", "").strip()
         measured_to = request.args.get("measured_to", "").strip()
@@ -506,18 +521,31 @@ def create_app(config_name=None):
             filter_from=measured_from,
             filter_to=measured_to,
             filter_query=free_text,
+            biomarker_choices=BIOMARKER_CHOICES,
         )
 
     # User Flow 1: Data Entry
     @app.get("/biomarkers-view/new")
     @login_required
     def new_biomarker_view():
-        return render_template("entry.html")
+        return render_template("entry.html", biomarker_choices=BIOMARKER_CHOICES)
 
     @app.post("/biomarkers-view/new")
     @login_required
     def create_biomarker_action():
-        name = request.form.get("name")
+        name = (request.form.get("name") or "").strip()
+        if name == OTHER_BIOMARKER:
+            name = (request.form.get("other_name") or "").strip()
+            if not name:
+                flash("נא להזין שם מדד.", "danger")
+                return redirect(url_for("new_biomarker_view"))
+        elif name not in choice_names():
+            flash("נא לבחור מדד מהרשימה.", "danger")
+            return redirect(url_for("new_biomarker_view"))
+        if len(name) > 80:
+            flash("שם המדד ארוך מדי.", "danger")
+            return redirect(url_for("new_biomarker_view"))
+
         value_raw = request.form.get("value", 0)
         try:
             value = float(value_raw)
@@ -525,8 +553,15 @@ def create_app(config_name=None):
             flash("נא להזין ערך מספרי תקין.", "danger")
             return redirect(url_for("new_biomarker_view"))
 
-        unit = request.form.get("unit")
-        patient_id = request.form.get("patient_id") or "patient-001"
+        unit = (request.form.get("unit") or "").strip()
+        if not unit:
+            flash("נא להזין יחידת מידה.", "danger")
+            return redirect(url_for("new_biomarker_view"))
+        user = get_current_user()
+        if user and user.get("role") == "PATIENT":
+            patient_id = user["id"]
+        else:
+            patient_id = (request.form.get("patient_id") or "").strip() or "patient-001"
         notes = request.form.get("notes", "")
 
         cmd = RecordBiomarkerCommand(
@@ -548,6 +583,9 @@ def create_app(config_name=None):
     def biomarker_detail_view(biomarker_id):
         refresh_projections()
         item = queries.handle(GetBiomarkerByIdQuery(biomarker_id))
+        user = get_current_user()
+        if item and user and user.get("role") == "PATIENT" and item.get("patient_id") != user["id"]:
+            item = None
         if not item:
             flash("מדד לא נמצא במערכת.", "danger")
             return redirect(url_for("biomarkers_view"))
@@ -737,7 +775,7 @@ def create_app(config_name=None):
     return app
 
 
-app = create_app()
+app = create_app() if __name__ != "__mp_main__" else None
 
 
 if __name__ == "__main__":

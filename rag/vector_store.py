@@ -3,12 +3,15 @@ ChromaDB Vector Store implementation for MedMetrics.
 Manages ingestion of clinical knowledge documents and provides semantic similarity search.
 """
 
+import logging
 from typing import List, Dict, Any, Optional
 from pathlib import Path
 import chromadb
 from chromadb.config import Settings
 from rag.clinical_knowledge import CLINICAL_DOCUMENTS
 from rag.embeddings import OfflineClinicalEmbeddingFunction
+
+logger = logging.getLogger("vector_store")
 
 
 class ClinicalVectorStore:
@@ -119,34 +122,58 @@ class ClinicalVectorStore:
         return self.collection.count()
 
     def _patient_collection(self):
-        return self.client.get_or_create_collection(
-            name="patient_biomarkers",
-            embedding_function=self.embedding_function,
-            metadata={"description": "MedMetrics patient biomarker history"},
-        )
+        try:
+            return self.client.get_or_create_collection(
+                name="patient_biomarkers",
+                embedding_function=self.embedding_function,
+                metadata={"description": "MedMetrics patient biomarker history"},
+            )
+        except Exception as exc:
+            logger.warning("Resetting corrupted patient_biomarkers collection: %s", exc)
+            try:
+                self.client.delete_collection("patient_biomarkers")
+            except Exception:
+                pass
+            return self.client.get_or_create_collection(
+                name="patient_biomarkers",
+                embedding_function=self.embedding_function,
+                metadata={"description": "MedMetrics patient biomarker history"},
+            )
 
     def reindex_patient_biomarkers(self, records: List[Dict[str, Any]]) -> None:
         """Replace the patient-history collection with the current read model."""
-        collection = self._patient_collection()
-        existing = collection.get()
-        existing_ids = existing.get("ids") or []
-        if existing_ids:
-            collection.delete(ids=existing_ids)
+        try:
+            collection = self._patient_collection()
+            existing = collection.get()
+            existing_ids = existing.get("ids") or []
+            if existing_ids:
+                collection.delete(ids=existing_ids)
+        except Exception as exc:
+            logger.warning("Could not clear patient collection, recreating fresh: %s", exc)
+            try:
+                self.client.delete_collection("patient_biomarkers")
+            except Exception:
+                pass
+            collection = self._patient_collection()
+
         if not records:
             return
-        collection.add(
-            ids=[str(record["biomarker_id"]) for record in records],
-            documents=[patient_document(record) for record in records],
-            metadatas=[
-                {
-                    "patient_id": str(record.get("patient_id") or ""),
-                    "biomarker_name": str(record.get("biomarker_name") or ""),
-                    "measured_at": str(record.get("measured_at") or ""),
-                    "risk_level": str(record.get("risk_level") or ""),
-                }
-                for record in records
-            ],
-        )
+        try:
+            collection.add(
+                ids=[str(record["biomarker_id"]) for record in records],
+                documents=[patient_document(record) for record in records],
+                metadatas=[
+                    {
+                        "patient_id": str(record.get("patient_id") or ""),
+                        "biomarker_name": str(record.get("biomarker_name") or ""),
+                        "measured_at": str(record.get("measured_at") or ""),
+                        "risk_level": str(record.get("risk_level") or ""),
+                    }
+                    for record in records
+                ],
+            )
+        except Exception as exc:
+            logger.warning("Could not reindex patient biomarkers in vector store: %s", exc)
 
     def search_patient_biomarkers(
         self,
@@ -154,8 +181,12 @@ class ClinicalVectorStore:
         patient_id: Optional[str] = None,
         n_results: int = 50,
     ) -> List[Dict[str, Any]]:
-        collection = self._patient_collection()
-        total = collection.count()
+        try:
+            collection = self._patient_collection()
+            total = collection.count()
+        except Exception as exc:
+            logger.warning("Could not access patient collection for search: %s", exc)
+            return []
         if total == 0 or not query.strip():
             return []
         query_args = {

@@ -14,7 +14,7 @@
         <div class="flex flex-col sm:flex-row justify-between gap-4">
             <div>
                 <div class="flex items-center gap-3">
-                    <h1 class="text-2xl font-bold text-slate-900">{{ biomarker.biomarker_name }}</h1>
+                    <h1 class="text-2xl font-bold text-slate-900">{{ lab_label(biomarker.biomarker_name) }}</h1>
                     <span class="text-sm text-slate-600">
                         {% if biomarker.risk_level == 'CRITICAL' %}קריטי
                         {% elif biomarker.risk_level == 'ELEVATED' %}גבוה

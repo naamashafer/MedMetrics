@@ -50,7 +50,8 @@ def interpret_free_text_window(text: str, today=None) -> Tuple[Optional[str], Op
 
 
 class GetDashboardStatsQuery:
-    pass
+    def __init__(self, patient_id: Optional[str] = None):
+        self.patient_id = patient_id
 
 
 class GetBiomarkerHistoryQuery:
@@ -79,7 +80,7 @@ class QueryHandler:
             )
 
         elif isinstance(query, GetDashboardStatsQuery):
-            return self.read_model.get_dashboard_stats()
+            return self.read_model.get_dashboard_stats(patient_id=query.patient_id)
 
         elif isinstance(query, GetBiomarkerHistoryQuery):
             events = self.event_store.get_stream(query.biomarker_id)

@@ -61,7 +61,7 @@
                     {% for b in recent_biomarkers %}
                     <tr>
                         <td class="py-3 px-4">
-                            <div class="font-medium text-slate-900">{{ b.biomarker_name }}</div>
+                            <div class="font-medium text-slate-900">{{ lab_label(b.biomarker_name) }}</div>
                             <div class="text-xs text-slate-400">{{ b.patient_id }}</div>
                         </td>
                         <td class="py-3 px-4">{{ b.value }} {{ b.unit }}</td>

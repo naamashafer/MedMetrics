@@ -34,7 +34,10 @@ class AIBackgroundWorker:
         self.event_store = event_store or EventStore(db_uri)
         self.read_model = BiomarkerReadModel()
         self.commands = CommandHandler(self.event_store, self.read_model)
-        self.agent = ClinicalEvaluationAgent(vector_store=vector_store)
+        self.agent = ClinicalEvaluationAgent(
+            vector_store=vector_store,
+            history_loader=self._prior_measurements,
+        )
         self.poll_interval_seconds = poll_interval_seconds
         self._running = False
 
@@ -67,6 +70,7 @@ class AIBackgroundWorker:
         if not pending:
             return 0
 
+        self.read_model.rebuild_from_events(self.event_store.get_all_events())
         logger.info(f"Found {len(pending)} pending biomarker records to evaluate.")
         processed = 0
 
@@ -82,7 +86,7 @@ class AIBackgroundWorker:
                 eval_result = self.agent.evaluate(record)
                 if eval_result.get("skip_evaluation") or eval_result.get("risk_level") == "UNKNOWN":
                     logger.info(
-                        "Leaving %s pending. No catalog range and no valid Gemini evaluation.",
+                        "Leaving %s pending. No valid evaluation was returned.",
                         b_id,
                     )
                     continue
@@ -109,6 +113,23 @@ class AIBackgroundWorker:
                 logger.error(f"Error evaluating biomarker {b_id}: {e}", exc_info=True)
 
         return processed
+
+    def _prior_measurements(self, patient_id: str, biomarker_name: str, biomarker_id: str = ""):
+        """Earlier results of this biomarker for this patient, excluding the row being evaluated."""
+        rows = self.read_model.list_all(
+            patient_id=patient_id or None,
+            biomarker_name=biomarker_name or None,
+        )
+        return [
+            {
+                "biomarker_id": row.get("biomarker_id"),
+                "value": row.get("value"),
+                "unit": row.get("unit"),
+                "measured_at": row.get("measured_at"),
+            }
+            for row in rows
+            if row.get("biomarker_id") != biomarker_id
+        ]
 
     def start_loop(self):
         """Runs the continuous polling loop in a dedicated process."""

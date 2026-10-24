@@ -130,7 +130,7 @@ class TestUIAndAuthFlows(unittest.TestCase):
         detail_html = record_res.get_data(as_text=True)
 
         # 3. Flow 4: Detailed View Verification
-        self.assertIn("Glucose", detail_html)
+        self.assertIn("GLUCOSE", detail_html)
         self.assertIn("210", detail_html)
         self.assertIn("הבדיקה נרשמה", detail_html)
         self.assertNotIn("הבדיקה נבדקה", detail_html)
@@ -143,7 +143,12 @@ class TestUIAndAuthFlows(unittest.TestCase):
 
         waiting = self.client.post("/dashboard/run-ai-worker", follow_redirects=True)
         self.assertIn("הרשומות יתעדכנו בעוד רגע.", waiting.get_data(as_text=True))
-        self.assertGreaterEqual(self.app.extensions["ai_worker"].process_pending_once(), 1)
+        worker = self.app.extensions["ai_worker"]
+        worker.agent._call_gemini_json = lambda prompt: (
+            '{"risk_level":"ELEVATED","reference_range":{"min":70,"max":99,"unit":"mg/dL"},'
+            '"clinical_summary":"גלוקוז 210 דורש מעקב","rag_sources":[]}'
+        )
+        self.assertGreaterEqual(worker.process_pending_once(), 1)
         evaluated = self.client.get(f"/biomarkers-view/{bio_id}")
         evaluated_html = evaluated.get_data(as_text=True)
         self.assertIn("הבדיקה נבדקה", evaluated_html)
@@ -190,6 +195,94 @@ class TestUIAndAuthFlows(unittest.TestCase):
         logout_res = self.client.get("/logout", follow_redirects=True)
         self.assertEqual(logout_res.status_code, 200)
         self.assertIn("כניסה למערכת MedMetrics", logout_res.get_data(as_text=True))
+
+    def test_search_filters_by_report_name(self):
+        self.client.get("/login/quick/patient-001")
+        self.client.post("/biomarkers-view/new", data={
+            "name": "Hemoglobin",
+            "value": "13.4",
+            "unit": "g/dL",
+        })
+        self.client.post("/biomarkers-view/new", data={
+            "name": "Platelets",
+            "value": "246.5",
+            "unit": "10^3/uL",
+        })
+
+        by_label = self.client.get("/biomarkers-view?q=HGB")
+        label_html = by_label.get_data(as_text=True)
+        self.assertIn("HGB", label_html)
+        self.assertIn("13.4", label_html)
+        self.assertNotIn("246.5", label_html)
+
+        by_choice = self.client.get("/biomarkers-view?name=PLT")
+        choice_html = by_choice.get_data(as_text=True)
+        self.assertIn("PLT", choice_html)
+        self.assertIn("246.5", choice_html)
+        self.assertNotIn("13.4", choice_html)
+
+    def test_entry_form_offers_full_panel(self):
+        self.client.get("/login/quick/patient-001")
+        page = self.client.get("/biomarkers-view/new")
+        html = page.get_data(as_text=True)
+        self.assertEqual(page.status_code, 200)
+        for label in ("LDL-C", "HGB", "TSH", "VITAMIN D (25-OH)", "מדד שלא ברשימה"):
+            self.assertIn(label, html)
+        self.assertNotIn("ויטמין D", html)
+        self.assertGreaterEqual(html.count("<option "), 40)
+        self.assertNotIn(">מטופל<", html)
+
+        recorded = self.client.post("/biomarkers-view/new", data={
+            "name": "TSH",
+            "value": "2.4",
+            "unit": "mIU/L",
+            "patient_id": "someone-else",
+        }, follow_redirects=True)
+        recorded_html = recorded.get_data(as_text=True)
+        self.assertIn("TSH", recorded_html)
+        self.assertIn("patient-001", recorded_html)
+        self.assertNotIn("someone-else", recorded_html)
+
+        custom = self.client.post("/biomarkers-view/new", data={
+            "name": "__other__",
+            "other_name": "Lipase",
+            "value": "40",
+            "unit": "IU/L",
+        }, follow_redirects=True)
+        self.assertIn("Lipase", custom.get_data(as_text=True))
+
+        rejected = self.client.post("/biomarkers-view/new", data={
+            "name": "Not A Real Option",
+            "value": "1",
+            "unit": "mg/dL",
+        }, follow_redirects=True)
+        self.assertIn("נא לבחור מדד מהרשימה", rejected.get_data(as_text=True))
+
+    def test_new_patient_sees_only_own_data(self):
+        self.client.get("/login/quick/patient-001")
+        record = self.client.post("/biomarkers-view/new", data={
+            "name": "Glucose",
+            "value": "210.0",
+            "unit": "mg/dL",
+            "patient_id": "patient-001",
+        })
+        dana_detail_url = record.headers["Location"]
+        self.client.get("/logout")
+
+        self.client.post("/register", data={
+            "name": "נעמה",
+            "username": "naama",
+            "password": "secret123",
+            "confirm_password": "secret123",
+            "role": "PATIENT",
+        })
+        html = self.client.get("/dashboard").get_data(as_text=True)
+        self.assertIn("אין עדיין מדדים.", html)
+        self.assertNotIn("Glucose", html)
+        self.assertEqual(html.count('mt-1">0</div>'), 5)
+
+        blocked = self.client.get(dana_detail_url, follow_redirects=True)
+        self.assertIn("מדד לא נמצא במערכת.", blocked.get_data(as_text=True))
 
     def test_pdf_upload_preview_and_confirm(self):
         self.client.get("/login/quick/patient-001")

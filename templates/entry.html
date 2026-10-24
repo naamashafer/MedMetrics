@@ -11,37 +11,27 @@
         <a href="{{ url_for('import_lab_view') }}" class="text-teal-800 hover:underline">או ייבוא מדוח PDF</a>
     </p>
 
-    <div class="flex flex-wrap gap-2 mt-5 mb-6">
-        <button type="button" onclick="setPreset('Glucose', 210, 'mg/dL', 'סוכר בצום')"
-                class="text-sm px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50">
-            סוכר 210
-        </button>
-        <button type="button" onclick="setPreset('Blood Pressure Systolic', 155, 'mmHg', 'לחץ דם במרפאה')"
-                class="text-sm px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50">
-            לחץ דם 155
-        </button>
-        <button type="button" onclick="setPreset('Glucose', 88, 'mg/dL', 'בדיקה שגרתית')"
-                class="text-sm px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50">
-            סוכר 88
-        </button>
-        <button type="button" onclick="setPreset('HbA1c', 8.4, '%', 'מעקב תקופתי')"
-                class="text-sm px-3 py-1.5 rounded-md border border-slate-300 bg-white hover:bg-slate-50">
-            HbA1c 8.4
-        </button>
-    </div>
-
-    <form method="POST" action="{{ url_for('new_biomarker_view') }}" class="bg-white border border-slate-200 rounded-md p-5 space-y-4">
+    <form method="POST" action="{{ url_for('new_biomarker_view') }}" class="bg-white border border-slate-200 rounded-md p-5 space-y-4 mt-6">
         <div>
             <label for="biomarker_name" class="block text-sm text-slate-700 mb-1">מדד</label>
             <select id="biomarker_name" name="name" required onchange="onBiomarkerChange()"
                     class="w-full px-3 py-2 text-sm rounded-md border border-slate-300 bg-white">
-                <option value="Glucose">גלוקוז בצום</option>
-                <option value="Blood Pressure Systolic">לחץ דם סיסטולי</option>
-                <option value="HbA1c">המוגלובין מסוכרר</option>
-                <option value="Total Cholesterol">כולסטרול</option>
-                <option value="Serum Creatinine">קריאטינין</option>
-                <option value="ALT">אנזימי כבד</option>
+                {% for item in biomarker_choices %}
+                    {% if loop.changed(item.group) %}
+                        {% if not loop.first %}</optgroup>{% endif %}
+                        <optgroup label="{{ item.group }}">
+                    {% endif %}
+                    <option value="{{ item.name }}" data-unit="{{ item.unit }}">{{ item.label }}</option>
+                    {% if loop.last %}</optgroup>{% endif %}
+                {% endfor %}
+                <option value="__other__">מדד שלא ברשימה</option>
             </select>
+        </div>
+
+        <div id="other-name-row" class="hidden">
+            <label for="other_name" class="block text-sm text-slate-700 mb-1">שם המדד</label>
+            <input type="text" id="other_name" name="other_name" maxlength="80"
+                   class="w-full px-3 py-2 text-sm rounded-md border border-slate-300">
         </div>
 
         <div class="grid grid-cols-2 gap-3">
@@ -57,12 +47,13 @@
             </div>
         </div>
 
+        {% if current_user.role != 'PATIENT' %}
         <div>
             <label for="patient_id" class="block text-sm text-slate-700 mb-1">מטופל</label>
-            <input type="text" id="patient_id" name="patient_id"
-                   value="{{ current_user.id if current_user.role == 'PATIENT' else 'patient-001' }}"
+            <input type="text" id="patient_id" name="patient_id" value="patient-001"
                    class="w-full px-3 py-2 text-sm rounded-md border border-slate-300">
         </div>
+        {% endif %}
 
         <div>
             <label for="notes" class="block text-sm text-slate-700 mb-1">הערה</label>
@@ -78,28 +69,15 @@
 </div>
 
 <script>
-    const UNIT_MAP = {
-        'Glucose': 'mg/dL',
-        'Blood Pressure Systolic': 'mmHg',
-        'HbA1c': '%',
-        'Total Cholesterol': 'mg/dL',
-        'Serum Creatinine': 'mg/dL',
-        'ALT': 'IU/L'
-    };
-
     function onBiomarkerChange() {
         const select = document.getElementById('biomarker_name');
-        const unitInput = document.getElementById('unit');
-        if (UNIT_MAP[select.value]) {
-            unitInput.value = UNIT_MAP[select.value];
+        const selected = select.options[select.selectedIndex];
+        const otherRow = document.getElementById('other-name-row');
+        const isOther = select.value === '__other__';
+        otherRow.classList.toggle('hidden', !isOther);
+        if (!isOther && selected.dataset.unit) {
+            document.getElementById('unit').value = selected.dataset.unit;
         }
-    }
-
-    function setPreset(name, value, unit, notes) {
-        document.getElementById('biomarker_name').value = name;
-        document.getElementById('value').value = value;
-        document.getElementById('unit').value = unit;
-        document.getElementById('notes').value = notes;
     }
 </script>
 {% endblock %}
