@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}מטופלים{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <div>
+        <h1 class="text-2xl font-bold text-slate-900">מטופלים</h1>
+        <p class="text-sm text-slate-500 mt-1">בחרו מטופל כדי לראות את הבדיקות שלו</p>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded-md">
+        <div class="px-4 py-3 border-b border-slate-100 text-sm text-slate-500">
+            {{ patients|length }} מטופלים
+        </div>
+        {% include "_patient_list.html" %}
+    </div>
+
+</div>
+{% endblock %}

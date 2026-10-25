@@ -49,12 +49,14 @@
                         </a>
                         <a href="{{ url_for('biomarkers_view') }}"
                            class="px-3 py-1.5 rounded-md text-sm {% if request.endpoint == 'biomarkers_view' and not request.path.endswith('/new') %}text-teal-800 font-semibold{% else %}text-slate-600 hover:text-slate-900{% endif %}">
-                            מדדים
+                            {% if current_user.role == 'CLINICIAN' %}מטופלים{% else %}מדדים{% endif %}
                         </a>
+                        {% if current_user.role != 'CLINICIAN' %}
                         <a href="{{ url_for('new_biomarker_view') }}"
                            class="px-3 py-1.5 rounded-md text-sm {% if request.path.endswith('/new') %}text-teal-800 font-semibold{% else %}text-slate-600 hover:text-slate-900{% endif %}">
                             מדד חדש
                         </a>
+                        {% endif %}
                         <a href="{{ url_for('import_lab_view') }}"
                            class="px-3 py-1.5 rounded-md text-sm {% if request.path.startswith('/biomarkers-view/import') %}text-teal-800 font-semibold{% else %}text-slate-600 hover:text-slate-900{% endif %}">
                             ייבוא
@@ -96,8 +98,10 @@
         {% if current_user %}
         <div class="md:hidden border-t border-slate-100 px-4 py-2 flex justify-around bg-white text-xs">
             <a href="{{ url_for('dashboard_view') }}" class="py-1 text-slate-700">ראשי</a>
-            <a href="{{ url_for('biomarkers_view') }}" class="py-1 text-slate-700">מדדים</a>
+            <a href="{{ url_for('biomarkers_view') }}" class="py-1 text-slate-700">{% if current_user.role == 'CLINICIAN' %}מטופלים{% else %}מדדים{% endif %}</a>
+            {% if current_user.role != 'CLINICIAN' %}
             <a href="{{ url_for('new_biomarker_view') }}" class="py-1 text-slate-700">חדש</a>
+            {% endif %}
             <a href="{{ url_for('import_lab_view') }}" class="py-1 text-slate-700">ייבוא</a>
         </div>
         {% endif %}

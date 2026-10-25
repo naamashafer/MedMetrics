@@ -6,7 +6,11 @@
 <div class="max-w-3xl space-y-6">
 
     <div class="flex items-center justify-between text-sm">
+        {% if current_user.role == 'CLINICIAN' %}
+        <a href="{{ url_for('biomarkers_view', patient_id=biomarker.patient_id) }}" class="text-teal-800 hover:underline">חזרה לבדיקות המטופל</a>
+        {% else %}
         <a href="{{ url_for('biomarkers_view') }}" class="text-teal-800 hover:underline">חזרה למדדים</a>
+        {% endif %}
         <span class="text-slate-400">מספר בדיקה: {{ biomarker.biomarker_id }}</span>
     </div>
 

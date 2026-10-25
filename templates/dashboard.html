@@ -10,10 +10,12 @@
             <h1 class="text-2xl font-bold text-slate-900">שלום, {{ current_user.name }}</h1>
             <p class="text-sm text-slate-500 mt-1">{{ current_user.role_display }}</p>
         </div>
+        {% if current_user.role != 'CLINICIAN' %}
         <a href="{{ url_for('new_biomarker_view') }}"
            class="bg-teal-700 hover:bg-teal-800 text-white text-sm px-4 py-2 rounded-md">
             מדד חדש
         </a>
+        {% endif %}
     </div>
 
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
@@ -39,6 +41,15 @@
         </div>
     </div>
 
+    {% if current_user.role == 'CLINICIAN' %}
+    <div class="bg-white border border-slate-200 rounded-md">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-slate-900">מטופלים</h2>
+            <a href="{{ url_for('biomarkers_view') }}" class="text-sm text-teal-800 hover:underline">כל המטופלים</a>
+        </div>
+        {% include "_patient_list.html" %}
+    </div>
+    {% else %}
     <div class="bg-white border border-slate-200 rounded-md">
         <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
             <h2 class="text-sm font-semibold text-slate-900">מדדים אחרונים</h2>
@@ -94,6 +105,7 @@
         </div>
         {% endif %}
     </div>
+    {% endif %}
 
 </div>
 {% endblock %}

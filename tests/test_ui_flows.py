@@ -260,6 +260,62 @@ class TestUIAndAuthFlows(unittest.TestCase):
         }, follow_redirects=True)
         self.assertIn("נא לבחור מדד מהרשימה", rejected.get_data(as_text=True))
 
+    def test_clinician_opens_one_patient_at_a_time(self):
+        """A clinician sees the patient list first, then only the chosen patient's tests."""
+        self.client.get("/login/quick/patient-001")
+        self.client.post("/biomarkers-view/new", data={
+            "name": "Glucose",
+            "value": "210.0",
+            "unit": "mg/dL",
+        })
+        self.client.get("/logout")
+
+        self.client.post("/register", data={
+            "name": "נעמה",
+            "username": "naama_clinician_view",
+            "password": "secret123",
+            "confirm_password": "secret123",
+            "role": "PATIENT",
+        })
+        with self.client.session_transaction() as sess:
+            naama_id = sess["user"]["id"]
+        self.client.post("/biomarkers-view/new", data={
+            "name": "Hemoglobin",
+            "value": "13.4",
+            "unit": "g/dL",
+        })
+        self.client.get("/logout")
+
+        self.client.get("/login/quick/doc-101")
+        dashboard = self.client.get("/dashboard").get_data(as_text=True)
+        self.assertIn("מטופלים", dashboard)
+        self.assertIn("דנה לוי", dashboard)
+        self.assertIn("נעמה", dashboard)
+        self.assertNotIn("210.0", dashboard)
+        self.assertNotIn("13.4", dashboard)
+        self.assertNotIn("GLUCOSE", dashboard)
+
+        patients_page = self.client.get("/biomarkers-view").get_data(as_text=True)
+        self.assertIn("בחרו מטופל כדי לראות את הבדיקות שלו", patients_page)
+        self.assertIn("דנה לוי", patients_page)
+        self.assertNotIn("210.0", patients_page)
+        self.assertNotIn("13.4", patients_page)
+
+        dana = self.client.get("/biomarkers-view?patient_id=patient-001").get_data(as_text=True)
+        self.assertIn("הבדיקות של דנה לוי", dana)
+        self.assertIn("210.0", dana)
+        self.assertIn("GLUCOSE", dana)
+        self.assertNotIn("13.4", dana)
+        self.assertNotIn("מדד חדש", dana)
+
+        naama = self.client.get(f"/biomarkers-view?patient_id={naama_id}").get_data(as_text=True)
+        self.assertIn("הבדיקות של נעמה", naama)
+        self.assertIn("13.4", naama)
+        self.assertNotIn("210.0", naama)
+
+        filtered = self.client.get("/biomarkers-view?name=Glucose")
+        self.assertNotIn("210.0", filtered.get_data(as_text=True))
+
     def test_new_patient_sees_only_own_data(self):
         self.client.get("/login/quick/patient-001")
         record = self.client.post("/biomarkers-view/new", data={

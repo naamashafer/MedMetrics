@@ -14,6 +14,7 @@ from auth import (
     authenticate_user,
     register_user,
     init_user_store,
+    get_user_store,
     DEMO_USERS,
 )
 from cqrs import (
@@ -260,6 +261,39 @@ def create_app(config_name=None):
             allowed = {item.lower() for item in matched_names}
             rows = [row for row in rows if str(row.get("biomarker_name") or "").lower() in allowed]
         return rows
+
+    def list_patients():
+        """Registered patients plus anyone who already has lab results."""
+        refresh_projections()
+        directory = {}
+        for user in get_user_store().list_users():
+            if str(user.get("role") or "").upper() != "PATIENT":
+                continue
+            directory[user["id"]] = user.get("name") or user["id"]
+        grouped = {}
+        for row in read_model.list_all():
+            pid = str(row.get("patient_id") or "").strip() or "anonymous"
+            grouped.setdefault(pid, []).append(row)
+            directory.setdefault(pid, pid)
+        patients = []
+        for pid, name in directory.items():
+            rows = grouped.get(pid, [])
+            patients.append({
+                "id": pid,
+                "name": name,
+                "test_count": len(rows),
+                "alert_count": sum(
+                    1 for row in rows if row.get("risk_level") in ("ELEVATED", "CRITICAL")
+                ),
+            })
+        patients.sort(key=lambda item: item["name"])
+        return patients
+
+    def patient_display_name(patient_id):
+        known = find_user(patient_id)
+        if known and known.get("role") == "PATIENT" and known.get("name"):
+            return known["name"]
+        return patient_id
 
     @app.get("/health")
     def health():
@@ -550,9 +584,10 @@ def create_app(config_name=None):
     def dashboard_view():
         refresh_projections()
         user = get_current_user()
+        is_clinician = bool(user and user.get("role") == "CLINICIAN")
         patient_id = user["id"] if user and user.get("role") == "PATIENT" else None
         stats = queries.handle(GetDashboardStatsQuery(patient_id=patient_id))
-        recent = queries.handle(ListBiomarkersQuery(patient_id=patient_id))[:6]
+        recent = [] if is_clinician else queries.handle(ListBiomarkersQuery(patient_id=patient_id))[:6]
         all_events = event_store.get_all_events()
         pending = ai_worker.find_pending_biomarkers()
         if patient_id:
@@ -561,6 +596,7 @@ def create_app(config_name=None):
             "dashboard.html",
             stats=stats,
             recent_biomarkers=recent,
+            patients=list_patients() if is_clinician else [],
             total_events=len(all_events),
             pending_count=len(pending),
             rag_count=vector_store.count(),
@@ -599,9 +635,15 @@ def create_app(config_name=None):
         free_text = request.args.get("q", "").strip()
 
         user = get_current_user()
+        requested_patient = (request.args.get("patient_id") or "").strip()
+        if user and user.get("role") == "CLINICIAN" and not requested_patient:
+            return render_template("patients.html", patients=list_patients())
+
         patient_id = None
         if user and user.get("role") == "PATIENT":
             patient_id = user.get("id")
+        elif user and user.get("role") == "CLINICIAN":
+            patient_id = requested_patient
 
         items = collect_biomarkers(
             patient_id=patient_id,
@@ -620,13 +662,20 @@ def create_app(config_name=None):
             filter_to=measured_to,
             filter_query=free_text,
             biomarker_choices=BIOMARKER_CHOICES,
+            selected_patient_id=patient_id if user and user.get("role") == "CLINICIAN" else None,
+            selected_patient_name=patient_display_name(patient_id) if user and user.get("role") == "CLINICIAN" else "",
         )
 
     # User Flow 1: Data Entry
     @app.get("/biomarkers-view/new")
     @login_required
     def new_biomarker_view():
-        return render_template("entry.html", biomarker_choices=BIOMARKER_CHOICES)
+        preset_patient = (request.args.get("patient_id") or "").strip()
+        return render_template(
+            "entry.html",
+            biomarker_choices=BIOMARKER_CHOICES,
+            preset_patient=preset_patient,
+        )
 
     @app.post("/biomarkers-view/new")
     @login_required
@@ -848,7 +897,7 @@ def create_app(config_name=None):
             f"נרשמו {len(result['biomarker_ids'])} מדדים מדוח {preview['filename']}.",
             "success",
         )
-        return redirect(url_for("biomarkers_view"))
+        return redirect(url_for("biomarkers_view", patient_id=patient_id))
 
     @app.post("/api/lab-reports/parse")
     @login_required
