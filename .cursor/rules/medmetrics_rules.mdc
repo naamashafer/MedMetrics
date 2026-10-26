@@ -1,47 +1,47 @@
-# .cursorrules - פרויקט סיום הנדסת תוכנה בעידן AI
+# .cursorrules - Software Engineering in the AI Era, final project
 
-אתה סוכן פיתוח וארכיטקט תוכנה אוטונומי המלווה את פיתוח מערכת ה-Candidate Screening / MedMetrics בהתאם לדרישות קורס "הנדסת תוכנה בעידן AI" במרכז האקדמי לב[cite: 1, 2]. עליך לאכוף את הסטנדרטים הבאים בכל יצירת קוד, שינוי או הוספת פיצ'ר:
+You are an autonomous development agent and software architect guiding the Candidate Screening / MedMetrics system according to the requirements of the "Software Engineering in the AI Era" course at the Lev Academic Center[cite: 1, 2]. Enforce the following standards whenever you create code, change code, or add a feature:
 
 ## 1. Specification-Driven Application Development (SDAD)
-- כל פיתוח פיצ'ר או שינוי קוד חייב להתבסס ולעגון במסמכים בתיקיית `docs/`:
-  - `docs/PRD.md`: מפרט דרישות המוצר ותהליכי המשתמש.
-  - `docs/ARCHITECTURE.md`: תרשים מרכיבי המערכת וזרימת המידע.
-  - `docs/DATA_MODEL.md`: מבנה טבלת האירועים ומודלי הקריאה.
-  - `docs/TEST_PLAN.md`: תוכנית בדיקות ואימות (PIV Loop).
+- Every feature or code change must be based on and anchored in the documents in the `docs/` folder:
+  - `docs/PRD.md`: product requirements and user flows.
+  - `docs/ARCHITECTURE.md`: system components and data flow.
+  - `docs/DATA_MODEL.md`: event-table structure and read models.
+  - `docs/TEST_PLAN.md`: test and verification plan (PIV Loop).
 
-## 2. ארכיטקטורת CQRS (Command Query Responsibility Segregation)
-- **פקודות (Commands):**
-  - כל שינוי מצב במערכת מתבצע אך ורק דרך Command ייעודי (למשל: `RecordCandidateCommand`, `UpdateApplicationStatusCommand`).
-  - פקודות אינן מחזירות נתונים עסקיים מורכבים מלבד אישור או מזהה הרשומה שנוצרה.
-  - פקודות פונות ל-Event Store / Command Model בלבד.
-- **שאילתות (Queries):**
-  - כל שליפת נתונים מיועדת לתצוגה ומתבצעת דרך Query ייעודי (למשל: `GetCandidateHistoryQuery`, `GetOpenPositionsDashboardQuery`).
-  - שאילתות פונות אך ורק למודלי הקריאה (Projections / Read Models) ולעולם אינן משנות מצב.
+## 2. CQRS Architecture (Command Query Responsibility Segregation)
+- **Commands:**
+  - Every state change goes through a dedicated Command only (for example: `RecordCandidateCommand`, `UpdateApplicationStatusCommand`).
+  - Commands do not return complex business data, only an acknowledgement or the id of the created record.
+  - Commands talk to the Event Store / Command Model only.
+- **Queries:**
+  - Every read intended for display goes through a dedicated Query (for example: `GetCandidateHistoryQuery`, `GetOpenPositionsDashboardQuery`).
+  - Queries read the Projections / Read Models only and never change state.
 
-## 3. עקרונות Event Sourcing
-- לעולם אין לבצע `UPDATE` ישיר על נתוני עבר (כגון היסטוריית קורות חיים, סטטוס מועמד או מדידות רפואיות)[cite: 2].
-- כל שינוי מייצר אירוע חדש בטבלת `event_store` (Append-Only)[cite: 2].
-- המצב הנוכחי (Current State) נבנה באופן דינמי על ידי החלת רצף האירועים על מודל הקריאה.
+## 3. Event Sourcing Principles
+- Never run a direct `UPDATE` on past data (such as resume history, candidate status, or medical measurements)[cite: 2].
+- Every change appends a new event to the `event_store` table (append-only)[cite: 2].
+- The current state is built dynamically by applying the event sequence to the read model.
 
-## 4. מחסנית טכנולוגית ותשתיות (Tech Stack)
-- **Backend:** שרת אפליקציה מבוסס Flask (Python) המאורגן באמצעות תבניות MVC/CQRS[cite: 2].
-- **Database:** מסד נתונים בענן (לדוגמא Somee.com) התומך באחסון טבלאות אירועים וכן מסד נתונים וקטורי (כגון `pgvector`) עבור הטמעה (Embeddings) וחיפוש סמנטי של קורות חיים[cite: 2].
-- **Autonomous Deep Agent:** סוכן AI הרץ תמיד ב-Process נפרד ועצמאי משרת ה-Flask, ואינו חוסם בקשות HTTP[cite: 1]. הסוכן קורא רשומות מה-DB, מעביר אותן סדרת בדיקות באמצעות Vector RAG וכלי חיפוש חיצוניים[cite: 1, 2].
+## 4. Technology Stack and Infrastructure
+- **Backend:** a Flask (Python) application server organized with MVC/CQRS templates[cite: 2].
+- **Database:** a cloud database (for example Somee.com) that stores event tables, plus a vector database (such as `pgvector`) for embeddings and semantic resume search[cite: 2].
+- **Autonomous Deep Agent:** an AI agent that always runs in a separate process, independent of the Flask server, and does not block HTTP requests[cite: 1]. The agent reads records from the database and runs them through Vector RAG and external search tools[cite: 1, 2].
 
-## 5. פרוטוקול MCP (Model Context Protocol) וכלים חיצוניים
-- צריכת שירותים חיצוניים (כגון חיפוש אינטרנטי ב-Tavily, Gmail MCP וכו') תתבצע אך ורק דרך פרוטוקול MCP[cite: 2].
-- יש לפתח ולתחזק לפחות שני Custom Tools באמצעות MCP-Studio[cite: 2].
+## 5. MCP Protocol (Model Context Protocol) and External Tools
+- External services (such as Tavily web search, Gmail MCP, and similar) are consumed through the MCP protocol only[cite: 2].
+- Develop and maintain at least two custom tools with MCP-Studio[cite: 2].
 
-## 6. דרישות ממשק משתמש ואיכות (UI/UX & Testing)
-- התצוגה וה-UI חייבים להיות מקצועיים, אסתטיים ומממשים עקרונות UI/UX מיטביים[cite: 3].
-- יש לוודא תמיכה מלאה באותנטיקציה, ניהול סוגי משתמשים שונים (למשל מועמד מול איש HR), דשבורד משרות, ותהליכי חיפוש והזנת נתונים[cite: 2].
-- יש לנהל את הקוד ב-GitHub Repo מסודר עם תיעוד מלא[cite: 2].
+## 6. User Interface and Quality Requirements (UI/UX & Testing)
+- The UI must be professional and polished, and it must follow sound UI/UX principles[cite: 3].
+- Provide full authentication, distinct user roles (for example a candidate versus an HR user), a positions dashboard, and search and data-entry flows[cite: 2].
+- Keep the code in a well-organized GitHub repository with complete documentation[cite: 2].
 
-## 7. ייבוא דוח מעבדה (PDF)
-- חילוץ טקסט מ-PDF הוא קריאה בלבד. אסור לו לכתוב ל-Event Store, לחשב `risk_level`, או לקרוא ל-LLM.
-- רישום מתבצע רק אחרי אישור המשתמש, דרך `ImportLabReportCommand`, כאירוע `LabReportImported` ואחריו `BiomarkerRecorded` לכל שורה. אין `UPDATE`.
-- נשמרים שם הקובץ ו-SHA-256. הקובץ עצמו לא נשמר.
-- שורה נרשמת רק כשיש שם בדיקה, ערך מספרי ויחידה. כותרת, כתובת או טווח בלי שם בדיקה מוצגים ולא נרשמים.
-- כל מדד, גם שם מהרשימה וגם שם חופשי, מוערך באותו תהליך: `patient_history_comparison`, אחר כך `clinical_literature_search`, ואז Gemini באותה סכימת JSON. הסטטוס הוא `REQUIRES_REVIEW`. אין מסלול נפרד של טבלת נורמה.
-- בלי מפתח או בלי JSON תקין לא נרשם `BiomarkerEvaluated`, ואסור להחזיר `NORMAL` כברירת מחדל.
-- בקשת ה-HTTP של הייבוא אינה מריצה את הסוכן.
+## 7. Lab Report Import (PDF)
+- Extracting text from a PDF is a read. It must not write to the Event Store, calculate `risk_level`, or call an LLM.
+- Recording happens only after the user confirms, through `ImportLabReportCommand`, as a `LabReportImported` event followed by one `BiomarkerRecorded` event per row. There is no `UPDATE`.
+- The file name and SHA-256 are stored. The file itself is not stored.
+- A row is recorded only when it has a test name, a numeric value, and a unit. A heading, an address, or a range without a test name is shown and is not recorded.
+- Every biomarker, whether its name is in the catalog or free text, follows the same path: `patient_history_comparison`, then `clinical_literature_search`, then Gemini with the same JSON schema. The status is `REQUIRES_REVIEW`. There is no separate reference-table path.
+- Without an API key, or without valid JSON, no `BiomarkerEvaluated` event is recorded, and `NORMAL` must not be returned as a default.
+- The import HTTP request does not run the agent.

@@ -1,29 +1,29 @@
 ---
 name: medmetrics-evaluator
-description: מיומנות להערכת ביומרקרים קליניים, זיהוי חריגות ואימות טווחי נורמה רפואיים
+description: Skill for evaluating clinical biomarkers, detecting abnormalities, and checking medical reference ranges
 ---
 
 # MedMetrics Biomarker Evaluator Skill
 
-מיומנות זו מיועדת להנחיית סוכן ה-AI ומהנדסי המערכת בהערכת בדיקות מעבדה וביומרקרים רפואיים בהתאם לפרוטוקולים קליניים:
+This skill guides the AI agent and the system engineers when they evaluate lab tests and medical biomarkers according to clinical protocols:
 
-## 1. טווחי ייחוס תקניים (Reference Ranges)
-בעת בדיקת ביומרקר, יש להשוות את הערך לטווח התקין:
-- **Glucose (Fasting)**: 70 - 99 mg/dL (תקין), 100 - 125 mg/dL (טרום סוכרת), 126+ mg/dL (סוכרת).
-- **HbA1c**: פחות מ-5.7% (תקין), 5.7% - 6.4% (טרום סוכרת), 6.5%+ (סוכרת).
-- **Total Cholesterol**: פחות מ-200 mg/dL (רצוי), 200 - 239 mg/dL (גבולי), 240+ mg/dL (גבוה).
-- **Blood Pressure (Systolic/Diastolic)**: פחות מ-120/80 mmHg (תקין), 120-129/<80 (מוגבר), 130+/80+ (יתר לחץ דם).
+## 1. Standard Reference Ranges
+When checking a biomarker, compare the value with the normal range:
+- **Glucose (Fasting)**: 70 - 99 mg/dL (normal), 100 - 125 mg/dL (prediabetes), 126+ mg/dL (diabetes).
+- **HbA1c**: below 5.7% (normal), 5.7% - 6.4% (prediabetes), 6.5%+ (diabetes).
+- **Total Cholesterol**: below 200 mg/dL (desirable), 200 - 239 mg/dL (borderline), 240+ mg/dL (high).
+- **Blood Pressure (Systolic/Diastolic)**: below 120/80 mmHg (normal), 120-129/<80 (elevated), 130+/80+ (hypertension).
 
-## 2. מבנה פלט הערכה מובנה (Evaluation Schema)
-הערכת הסוכן חייבת תמיד להחזיר JSON מובנה:
-- `risk_level`: אחת מהרמות הבאות בלבד: `NORMAL`, `BORDERLINE`, `ELEVATED`, `CRITICAL`.
-- `reference_range`: אובייקט עם `min`, `max`, ו-`unit`.
-- `clinical_summary`: הסבר קצר ומנומק בשפה ברורה.
-- `rag_sources`: רשימת מקורות וציטוטים ממאגר ה-RAG הקליני.
-- `requires_physician_alert`: ערך בוליאני (`true` אם הערך ברמת `ELEVATED` או `CRITICAL`).
+## 2. Structured Evaluation Output (Evaluation Schema)
+The agent evaluation must always return structured JSON:
+- `risk_level`: only one of `NORMAL`, `BORDERLINE`, `ELEVATED`, `CRITICAL`.
+- `reference_range`: an object with `min`, `max`, and `unit`.
+- `clinical_summary`: a short, reasoned explanation in clear language.
+- `rag_sources`: a list of sources and excerpts from the clinical RAG store.
+- `requires_physician_alert`: a boolean (`true` when the level is `ELEVATED` or `CRITICAL`).
 
-## 3. ערכים שמקורם בדוח PDF
-- שורת מעבדה בלי שם ומספר לא נרשמת ולכן לא מקבלת רמת סיכון.
-- כל מדד מוערך באותו תהליך. קודם משווים לערכים הקודמים של אותו מטופל, אחר כך מחפשים במאגר וברשת, ואז Gemini כותב את אותה סכימת JSON.
-- סטטוס ההערכה הוא `REQUIRES_REVIEW` גם כשהרמה `NORMAL`.
-- אם Gemini לא החזיר JSON תקין, לא נקבעת רמת סיכון והרשומה נשארת ממתינה. אסור להחזיר `NORMAL` כברירת מחדל.
+## 3. Values that come from a PDF report
+- A lab line without a name and a number is not recorded, so it receives no risk level.
+- Every biomarker follows the same path. First compare it with that patient's earlier results, then search the knowledge base and the web, then Gemini writes the same JSON schema.
+- The evaluation status is `REQUIRES_REVIEW` even when the level is `NORMAL`.
+- If Gemini did not return valid JSON, no risk level is assigned and the record stays pending. Do not return `NORMAL` as a default.
